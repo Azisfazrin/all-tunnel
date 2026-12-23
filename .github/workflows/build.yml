@@ -11,6 +11,7 @@ jobs:
           distribution: 'temurin'
       - name: Buat Project Android Otomatis
         run: |
+          mkdir -p app/libs
           mkdir -p app/src/main/java/com/azis/alltunnel
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/values
@@ -28,6 +29,7 @@ jobs:
           EOF
           cat > gradle.properties <<'EOF'
           android.useAndroidX=true
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           EOF
           cat > app/build.gradle <<'EOF'
           plugins {
@@ -42,7 +44,7 @@ jobs:
               minSdk 24
               targetSdk 34
               versionCode 1
-              versionName "1.0"
+              versionName "2.0"
             }
             compileOptions {
               sourceCompatibility JavaVersion.VERSION_17
@@ -53,6 +55,7 @@ jobs:
             }
           }
           dependencies {
+            implementation fileTree(dir: 'libs', include: ['*.jar', '*.aar'])
             implementation 'androidx.appcompat:appcompat:1.7.0'
           }
           EOF
@@ -60,60 +63,1517 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
             <uses-permission android:name="android.permission.INTERNET"/>
-            <application android:label="ALL TUNNEL" android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+            <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+            <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+            <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+            <application
+              android:label="ALL TUNNEL"
+              android:theme="@style/Theme.AppCompat.Light.NoActionBar"
+              android:usesCleartextTraffic="true">
               <activity android:name=".MainActivity" android:exported="true">
-                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+                <intent-filter>
+                  <action android:name="android.intent.action.MAIN"/>
+                  <category android:name="android.intent.category.LAUNCHER"/>
+                </intent-filter>
               </activity>
-              <service android:name=".TunnelService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true">
-                <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
+              <service
+                android:name=".TunnelService"
+                android:permission="android.permission.BIND_VPN_SERVICE"
+                android:exported="false"
+                android:foregroundServiceType="specialUse">
+                <intent-filter>
+                  <action android:name="android.net.VpnService"/>
+                </intent-filter>
+                <property
+                  android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                  android:value="Multi-protocol VPN tunneling service"/>
               </service>
             </application>
           </manifest>
           EOF
           cat > app/src/main/res/layout/activity_main.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
-          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:padding="16dp" android:layout_width="match_parent" android:layout_height="match_parent">
-            <TextView android:text="ALL TUNNEL" android:textSize="24sp" android:textStyle="bold" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            <TextView android:id="@+id/tvStatus" android:text="Status: Disconnected" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
-            <EditText android:id="@+id/etHost" android:hint="Host / Server" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-            <EditText android:id="@+id/etPort" android:hint="Port" android:text="443" android:inputType="number" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-            <Button android:id="@+id/btnConnect" android:text="CONNECT" android:layout_width="match_parent" android:layout_height="60dp"/>
-            <TextView android:id="@+id/tvLog" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-          </LinearLayout>
+          <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:background="#F3F4F6">
+            <LinearLayout
+              android:orientation="vertical"
+              android:padding="16dp"
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content">
+
+              <TextView
+                android:text="ALL TUNNEL"
+                android:textSize="24sp"
+                android:textStyle="bold"
+                android:textColor="#111827"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"/>
+              <TextView
+                android:text="SSH, VMess, VLESS, Trojan, SS, WireGuard, OpenVPN, SlowDNS, Proxy"
+                android:textSize="12sp"
+                android:textColor="#4B5563"
+                android:layout_marginBottom="8dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"/>
+
+              <TextView
+                android:id="@+id/tvStatus"
+                android:text="Status: Disconnected"
+                android:textStyle="bold"
+                android:textColor="#991B1B"
+                android:background="#FEE2E2"
+                android:padding="10dp"
+                android:layout_marginBottom="12dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+
+              <LinearLayout
+                android:orientation="vertical"
+                android:background="#FFFFFF"
+                android:padding="12dp"
+                android:layout_marginBottom="12dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView
+                  android:text="Import Cepat (URI)"
+                  android:textStyle="bold"
+                  android:textColor="#111827"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"/>
+                <EditText
+                  android:id="@+id/etUri"
+                  android:hint="Tempel vmess://, vless://, trojan://, ss://, socks://, http://"
+                  android:textSize="13sp"
+                  android:maxLines="3"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"/>
+                <LinearLayout
+                  android:orientation="horizontal"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <Button
+                    android:id="@+id/btnPaste"
+                    android:text="Tempel"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"/>
+                  <Button
+                    android:id="@+id/btnImport"
+                    android:text="Import URI"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+              </LinearLayout>
+
+              <LinearLayout
+                android:orientation="vertical"
+                android:background="#FFFFFF"
+                android:padding="12dp"
+                android:layout_marginBottom="12dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView
+                  android:text="Protokol Tunnel"
+                  android:textStyle="bold"
+                  android:textColor="#111827"
+                  android:layout_width="wrap_content"
+                  android:layout_height="wrap_content"/>
+                <Spinner
+                  android:id="@+id/spProtocol"
+                  android:layout_marginBottom="8dp"
+                  android:layout_width="match_parent"
+                  android:layout_height="48dp"/>
+
+                <EditText
+                  android:id="@+id/etProfileName"
+                  android:hint="Nama Profil (opsional)"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"/>
+
+                <LinearLayout
+                  android:id="@+id/layoutCommonServer"
+                  android:orientation="vertical"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <EditText
+                    android:id="@+id/etHost"
+                    android:hint="Host / Server / Endpoint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <EditText
+                    android:id="@+id/etPort"
+                    android:hint="Port"
+                    android:text="443"
+                    android:inputType="number"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                  android:id="@+id/layoutTlsSni"
+                  android:orientation="vertical"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <EditText
+                    android:id="@+id/etSni"
+                    android:hint="SNI / Bug Host (opsional)"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <CheckBox
+                    android:id="@+id/cbTls"
+                    android:text="Aktifkan TLS / SSL"
+                    android:checked="true"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                  android:id="@+id/layoutSsh"
+                  android:orientation="vertical"
+                  android:visibility="gone"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <TextView
+                    android:text="Mode SSH"
+                    android:textSize="12sp"
+                    android:textColor="#374151"
+                    android:layout_marginTop="4dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+                  <Spinner
+                    android:id="@+id/spSshMode"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"/>
+                  <EditText
+                    android:id="@+id/etSshUser"
+                    android:hint="Username SSH"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <EditText
+                    android:id="@+id/etSshPass"
+                    android:hint="Password SSH"
+                    android:inputType="textPassword"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <EditText
+                    android:id="@+id/etPayload"
+                    android:hint="Payload HTTP/WS (contoh: GET / [protocol][crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf])"
+                    android:minLines="2"
+                    android:textSize="13sp"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                  android:id="@+id/layoutV2ray"
+                  android:orientation="vertical"
+                  android:visibility="gone"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <EditText
+                    android:id="@+id/etUuid"
+                    android:hint="UUID (VMess/VLESS) atau Password (Trojan)"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <TextView
+                    android:text="Transport / Network"
+                    android:textSize="12sp"
+                    android:textColor="#374151"
+                    android:layout_marginTop="4dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+                  <Spinner
+                    android:id="@+id/spNetwork"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"/>
+                  <EditText
+                    android:id="@+id/etPath"
+                    android:hint="WS Path / gRPC Service Name (contoh: /vmess)"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <EditText
+                    android:id="@+id/etHostHeader"
+                    android:hint="WS Host Header (opsional)"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                  android:id="@+id/layoutSs"
+                  android:orientation="vertical"
+                  android:visibility="gone"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <TextView
+                    android:text="Method / Cipher"
+                    android:textSize="12sp"
+                    android:textColor="#374151"
+                    android:layout_marginTop="4dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+                  <Spinner
+                    android:id="@+id/spSsMethod"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"/>
+                  <EditText
+                    android:id="@+id/etSsPassword"
+                    android:hint="Password Shadowsocks"
+                    android:inputType="textPassword"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                  android:id="@+id/layoutWg"
+                  android:orientation="vertical"
+                  android:visibility="gone"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <EditText
+                    android:id="@+id/etWgPrivateKey"
+                    android:hint="Interface Private Key"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <EditText
+                    android:id="@+id/etWgPeerPublicKey"
+                    android:hint="Peer Public Key"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <EditText
+                    android:id="@+id/etWgAddress"
+                    android:hint="Interface Address (contoh: 10.0.0.2/32)"
+                    android:text="10.0.0.2/32"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                  android:id="@+id/layoutOvpn"
+                  android:orientation="vertical"
+                  android:visibility="gone"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <EditText
+                    android:id="@+id/etOvpnConfig"
+                    android:hint="Tempel isi file konfigurasi .ovpn di sini"
+                    android:minLines="5"
+                    android:gravity="top"
+                    android:textSize="12sp"
+                    android:typeface="monospace"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                  android:id="@+id/layoutDns"
+                  android:orientation="vertical"
+                  android:visibility="gone"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <EditText
+                    android:id="@+id/etDnsNs"
+                    android:hint="Nameserver Domain (NS)"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <EditText
+                    android:id="@+id/etDnsPubKey"
+                    android:hint="Public Key DNSTT"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <EditText
+                    android:id="@+id/etDnsResolver"
+                    android:hint="Resolver UDP (contoh: 1.1.1.1:53)"
+                    android:text="1.1.1.1:53"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                  android:id="@+id/layoutProxy"
+                  android:orientation="vertical"
+                  android:visibility="gone"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <Spinner
+                    android:id="@+id/spProxyType"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"/>
+                  <EditText
+                    android:id="@+id/etProxyUser"
+                    android:hint="Username Proxy (opsional)"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <EditText
+                    android:id="@+id/etProxyPass"
+                    android:hint="Password Proxy (opsional)"
+                    android:inputType="textPassword"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                  android:orientation="horizontal"
+                  android:layout_marginTop="8dp"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <Button
+                    android:id="@+id/btnSave"
+                    android:text="Simpan Profil"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"/>
+                  <Button
+                    android:id="@+id/btnLoad"
+                    android:text="Muat Profil"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                  android:orientation="horizontal"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <Button
+                    android:id="@+id/btnTest"
+                    android:text="Tes Koneksi"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"/>
+                  <Button
+                    android:id="@+id/btnGenerateConfig"
+                    android:text="Lihat JSON"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <Button
+                  android:id="@+id/btnConnect"
+                  android:text="CONNECT"
+                  android:textStyle="bold"
+                  android:layout_marginTop="6dp"
+                  android:layout_width="match_parent"
+                  android:layout_height="56dp"/>
+              </LinearLayout>
+
+              <LinearLayout
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <TextView
+                  android:text="Log Aktivitas"
+                  android:textStyle="bold"
+                  android:textColor="#111827"
+                  android:layout_weight="1"
+                  android:layout_width="0dp"
+                  android:layout_height="wrap_content"/>
+                <Button
+                  android:id="@+id/btnClearLog"
+                  android:text="Bersihkan"
+                  android:textSize="12sp"
+                  android:layout_width="wrap_content"
+                  android:layout_height="40dp"/>
+              </LinearLayout>
+              <TextView
+                android:id="@+id/tvLog"
+                android:text="Siap. Pilih protokol atau tempel URI untuk memulai."
+                android:textColor="#E5E7EB"
+                android:background="#111827"
+                android:typeface="monospace"
+                android:textSize="12sp"
+                android:padding="10dp"
+                android:minLines="8"
+                android:textIsSelectable="true"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
+            </LinearLayout>
+          </ScrollView>
           EOF
-          cat > app/src/main/java/com/azis/alltunnel/MainActivity.kt <<'EOF'
+          cat > app/src/main/java/com/azis/alltunnel/TunnelProtocol.kt <<'EOF'
           package com.azis.alltunnel
-          import android.content.Intent
-          import android.net.VpnService
-          import android.os.Bundle
-          import android.widget.*
-          import androidx.appcompat.app.AppCompatActivity
-          class MainActivity : AppCompatActivity() {
-            override fun onCreate(savedInstanceState: Bundle?) {
-              super.onCreate(savedInstanceState)
-              setContentView(R.layout.activity_main)
-              val btn = findViewById<Button>(R.id.btnConnect)
-              val log = findViewById<TextView>(R.id.tvLog)
-              btn.setOnClickListener {
-                val i = VpnService.prepare(this)
-                if (i != null) startActivityForResult(i, 0) else {
-                  startService(Intent(this, TunnelService::class.java))
-                  log.text = "Connected - VPN Started"
-                  btn.text = "DISCONNECT"
+
+          import org.json.JSONObject
+
+          enum class TunnelProtocol(val label: String) {
+            SSH("SSH (Direct / SSL / WS)"),
+            VMESS("VMess"),
+            VLESS("VLESS"),
+            TROJAN("Trojan"),
+            SHADOWSOCKS("Shadowsocks"),
+            WIREGUARD("WireGuard"),
+            OPENVPN("OpenVPN (.ovpn)"),
+            SLOWDNS("SlowDNS / DNSTT"),
+            PROXY("SOCKS5 / HTTP Proxy")
+          }
+
+          data class TunnelConfig(
+            val protocol: TunnelProtocol = TunnelProtocol.VMESS,
+            val profileName: String = "",
+            val host: String = "",
+            val port: Int = 443,
+            val sni: String = "",
+            val tls: Boolean = true,
+            val sshMode: String = "Direct",
+            val sshUser: String = "",
+            val sshPass: String = "",
+            val payload: String = "",
+            val uuid: String = "",
+            val network: String = "ws",
+            val path: String = "",
+            val hostHeader: String = "",
+            val ssMethod: String = "aes-256-gcm",
+            val ssPassword: String = "",
+            val wgPrivateKey: String = "",
+            val wgPeerPublicKey: String = "",
+            val wgAddress: String = "10.0.0.2/32",
+            val ovpnConfig: String = "",
+            val dnsNs: String = "",
+            val dnsPubKey: String = "",
+            val dnsResolver: String = "1.1.1.1:53",
+            val proxyType: String = "SOCKS5",
+            val proxyUser: String = "",
+            val proxyPass: String = ""
+          ) {
+            fun toJson(): String {
+              return JSONObject().apply {
+                put("protocol", protocol.name)
+                put("profileName", profileName)
+                put("host", host)
+                put("port", port)
+                put("sni", sni)
+                put("tls", tls)
+                put("sshMode", sshMode)
+                put("sshUser", sshUser)
+                put("sshPass", sshPass)
+                put("payload", payload)
+                put("uuid", uuid)
+                put("network", network)
+                put("path", path)
+                put("hostHeader", hostHeader)
+                put("ssMethod", ssMethod)
+                put("ssPassword", ssPassword)
+                put("wgPrivateKey", wgPrivateKey)
+                put("wgPeerPublicKey", wgPeerPublicKey)
+                put("wgAddress", wgAddress)
+                put("ovpnConfig", ovpnConfig)
+                put("dnsNs", dnsNs)
+                put("dnsPubKey", dnsPubKey)
+                put("dnsResolver", dnsResolver)
+                put("proxyType", proxyType)
+                put("proxyUser", proxyUser)
+                put("proxyPass", proxyPass)
+              }.toString()
+            }
+
+            companion object {
+              fun fromJson(raw: String): TunnelConfig {
+                val o = JSONObject(raw)
+                val protoName = o.optString("protocol", TunnelProtocol.VMESS.name)
+                val proto = TunnelProtocol.values().firstOrNull { it.name == protoName } ?: TunnelProtocol.VMESS
+                return TunnelConfig(
+                  protocol = proto,
+                  profileName = o.optString("profileName"),
+                  host = o.optString("host"),
+                  port = o.optInt("port", 443),
+                  sni = o.optString("sni"),
+                  tls = o.optBoolean("tls", true),
+                  sshMode = o.optString("sshMode", "Direct"),
+                  sshUser = o.optString("sshUser"),
+                  sshPass = o.optString("sshPass"),
+                  payload = o.optString("payload"),
+                  uuid = o.optString("uuid"),
+                  network = o.optString("network", "ws"),
+                  path = o.optString("path"),
+                  hostHeader = o.optString("hostHeader"),
+                  ssMethod = o.optString("ssMethod", "aes-256-gcm"),
+                  ssPassword = o.optString("ssPassword"),
+                  wgPrivateKey = o.optString("wgPrivateKey"),
+                  wgPeerPublicKey = o.optString("wgPeerPublicKey"),
+                  wgAddress = o.optString("wgAddress", "10.0.0.2/32"),
+                  ovpnConfig = o.optString("ovpnConfig"),
+                  dnsNs = o.optString("dnsNs"),
+                  dnsPubKey = o.optString("dnsPubKey"),
+                  dnsResolver = o.optString("dnsResolver", "1.1.1.1:53"),
+                  proxyType = o.optString("proxyType", "SOCKS5"),
+                  proxyUser = o.optString("proxyUser"),
+                  proxyPass = o.optString("proxyPass")
+                )
+              }
+            }
+          }
+          EOF
+          cat > app/src/main/java/com/azis/alltunnel/UriParser.kt <<'EOF'
+          package com.azis.alltunnel
+
+          import android.util.Base64
+          import org.json.JSONObject
+          import java.net.URI
+          import java.net.URLDecoder
+
+          object UriParser {
+            fun parse(rawInput: String): TunnelConfig? {
+              val s = rawInput.trim()
+              return try {
+                when {
+                  s.startsWith("vmess://", true) -> parseVmess(s)
+                  s.startsWith("vless://", true) -> parseVlessOrTrojan(s, TunnelProtocol.VLESS)
+                  s.startsWith("trojan://", true) -> parseVlessOrTrojan(s, TunnelProtocol.TROJAN)
+                  s.startsWith("ss://", true) -> parseShadowsocks(s)
+                  s.startsWith("socks://", true) || s.startsWith("socks5://", true) ||
+                    s.startsWith("http://", true) || s.startsWith("https://", true) -> parseProxy(s)
+                  else -> null
                 }
+              } catch (_: Exception) {
+                null
+              }
+            }
+
+            private fun parseVmess(uriStr: String): TunnelConfig {
+              val b64 = uriStr.substring(8).trim()
+              val json = JSONObject(decodeBase64Flexible(b64))
+              val port = json.optString("port", "443").toIntOrNull() ?: 443
+              val tls = json.optString("tls", "").equals("tls", true)
+              val hostHeader = json.optString("host", "")
+              val sni = json.optString("sni", hostHeader)
+              return TunnelConfig(
+                protocol = TunnelProtocol.VMESS,
+                profileName = json.optString("ps", "VMess"),
+                host = json.optString("add", ""),
+                port = port,
+                sni = sni,
+                tls = tls,
+                uuid = json.optString("id", ""),
+                network = json.optString("net", "ws").ifBlank { "ws" },
+                path = json.optString("path", ""),
+                hostHeader = hostHeader
+              )
+            }
+
+            private fun parseVlessOrTrojan(uriStr: String, protocol: TunnelProtocol): TunnelConfig? {
+              val uri = URI(uriStr.replace(" ", "%20"))
+              val host = uri.host?.removePrefix("[")?.removeSuffix("]") ?: return null
+              val port = if (uri.port > 0) uri.port else 443
+              val params = parseQuery(uri.rawQuery)
+              val defaultTls = protocol == TunnelProtocol.TROJAN
+              val security = params["security"] ?: if (defaultTls) "tls" else "none"
+              val tls = security.equals("tls", true) || security.equals("reality", true)
+              val hostHeader = params["host"] ?: ""
+              val sni = params["sni"] ?: params["peer"] ?: hostHeader
+              val path = params["path"] ?: params["serviceName"] ?: ""
+              val network = params["type"] ?: "tcp"
+              return TunnelConfig(
+                protocol = protocol,
+                profileName = uri.fragment?.let { safeDecode(it) } ?: protocol.name,
+                host = host,
+                port = port,
+                sni = sni,
+                tls = tls,
+                uuid = uri.userInfo ?: "",
+                network = network,
+                path = path,
+                hostHeader = hostHeader
+              )
+            }
+
+            private fun parseShadowsocks(uriStr: String): TunnelConfig? {
+              val body = uriStr.substring(5).trim()
+              val hashIdx = body.indexOf('#')
+              val mainPart = if (hashIdx >= 0) body.substring(0, hashIdx) else body
+              val remark = if (hashIdx >= 0) safeDecode(body.substring(hashIdx + 1)) else "Shadowsocks"
+
+              val methodPass: String
+              val hostPort: String
+              if (mainPart.contains("@")) {
+                val atIdx = mainPart.lastIndexOf('@')
+                val left = mainPart.substring(0, atIdx)
+                methodPass = if (left.contains(":")) left else decodeBase64Flexible(left)
+                hostPort = mainPart.substring(atIdx + 1)
+              } else {
+                val decoded = decodeBase64Flexible(mainPart)
+                val atIdx = decoded.lastIndexOf('@')
+                if (atIdx < 0) return null
+                methodPass = decoded.substring(0, atIdx)
+                hostPort = decoded.substring(atIdx + 1)
+              }
+
+              val mpIdx = methodPass.indexOf(':')
+              if (mpIdx < 0) return null
+              val method = methodPass.substring(0, mpIdx)
+              val password = methodPass.substring(mpIdx + 1)
+
+              val cleanHp = hostPort.substringBefore('/').substringBefore('?')
+              val colonIdx = cleanHp.lastIndexOf(':')
+              val host = (if (colonIdx > 0) cleanHp.substring(0, colonIdx) else cleanHp)
+                .removePrefix("[").removeSuffix("]")
+              val port = if (colonIdx > 0) cleanHp.substring(colonIdx + 1).toIntOrNull() ?: 8388 else 8388
+
+              return TunnelConfig(
+                protocol = TunnelProtocol.SHADOWSOCKS,
+                profileName = remark,
+                host = host,
+                port = port,
+                tls = false,
+                ssMethod = method,
+                ssPassword = password
+              )
+            }
+
+            private fun parseProxy(uriStr: String): TunnelConfig? {
+              val uri = URI(uriStr.replace(" ", "%20"))
+              val host = uri.host?.removePrefix("[")?.removeSuffix("]") ?: return null
+              val isHttp = uri.scheme.startsWith("http", true)
+              val port = if (uri.port > 0) uri.port else if (isHttp) 8080 else 1080
+              val ui = uri.userInfo ?: ""
+              val cIdx = ui.indexOf(':')
+              val user = if (cIdx >= 0) ui.substring(0, cIdx) else ui
+              val pass = if (cIdx >= 0) ui.substring(cIdx + 1) else ""
+              return TunnelConfig(
+                protocol = TunnelProtocol.PROXY,
+                profileName = uri.fragment?.let { safeDecode(it) } ?: if (isHttp) "HTTP Proxy" else "SOCKS5 Proxy",
+                host = host,
+                port = port,
+                tls = uri.scheme.equals("https", true),
+                proxyType = if (isHttp) "HTTP" else "SOCKS5",
+                proxyUser = user,
+                proxyPass = pass
+              )
+            }
+
+            private fun parseQuery(rawQuery: String?): Map<String, String> {
+              if (rawQuery.isNullOrBlank()) return emptyMap()
+              val map = mutableMapOf<String, String>()
+              for (pair in rawQuery.split("&")) {
+                val idx = pair.indexOf('=')
+                if (idx > 0) {
+                  val k = safeDecode(pair.substring(0, idx))
+                  val v = safeDecode(pair.substring(idx + 1))
+                  map[k] = v
+                }
+              }
+              return map
+            }
+
+            private fun safeDecode(value: String): String {
+              return try {
+                URLDecoder.decode(value, "UTF-8")
+              } catch (_: Exception) {
+                value
+              }
+            }
+
+            private fun decodeBase64Flexible(input: String): String {
+              var clean = input.trim().replace("\n", "").replace("\r", "")
+                .replace('-', '+').replace('_', '/')
+              val mod = clean.length % 4
+              if (mod != 0) clean += "=".repeat(4 - mod)
+              return String(Base64.decode(clean, Base64.DEFAULT), Charsets.UTF_8)
+            }
+          }
+          EOF
+          cat > app/src/main/java/com/azis/alltunnel/CoreConfigBuilder.kt <<'EOF'
+          package com.azis.alltunnel
+
+          import org.json.JSONArray
+          import org.json.JSONObject
+
+          object CoreConfigBuilder {
+            fun buildSingBoxConfig(cfg: TunnelConfig): String {
+              if (cfg.protocol == TunnelProtocol.SSH ||
+                cfg.protocol == TunnelProtocol.OPENVPN ||
+                cfg.protocol == TunnelProtocol.SLOWDNS
+              ) {
+                return JSONObject().apply {
+                  put("protocol", cfg.protocol.name)
+                  put("note", "Protokol ini memerlukan engine terpisah (SSH/OpenVPN/DNSTT), bukan sing-box.")
+                  put("config", JSONObject(cfg.toJson()))
+                }.toString(2)
+              }
+
+              val outbound = JSONObject().apply {
+                put("tag", "proxy")
+                put("server", cfg.host)
+                put("server_port", cfg.port)
+              }
+
+              when (cfg.protocol) {
+                TunnelProtocol.VMESS -> {
+                  outbound.put("type", "vmess")
+                  outbound.put("uuid", cfg.uuid)
+                  outbound.put("security", "auto")
+                  applyTlsAndTransport(outbound, cfg)
+                }
+                TunnelProtocol.VLESS -> {
+                  outbound.put("type", "vless")
+                  outbound.put("uuid", cfg.uuid)
+                  applyTlsAndTransport(outbound, cfg)
+                }
+                TunnelProtocol.TROJAN -> {
+                  outbound.put("type", "trojan")
+                  outbound.put("password", cfg.uuid)
+                  applyTlsAndTransport(outbound, cfg)
+                }
+                TunnelProtocol.SHADOWSOCKS -> {
+                  outbound.put("type", "shadowsocks")
+                  outbound.put("method", cfg.ssMethod)
+                  outbound.put("password", cfg.ssPassword)
+                }
+                TunnelProtocol.WIREGUARD -> {
+                  outbound.put("type", "wireguard")
+                  outbound.put("local_address", JSONArray().put(cfg.wgAddress.ifBlank { "10.0.0.2/32" }))
+                  outbound.put("private_key", cfg.wgPrivateKey)
+                  outbound.put("peer_public_key", cfg.wgPeerPublicKey)
+                }
+                TunnelProtocol.PROXY -> {
+                  outbound.put("type", if (cfg.proxyType.equals("HTTP", true)) "http" else "socks")
+                  if (cfg.proxyUser.isNotBlank()) outbound.put("username", cfg.proxyUser)
+                  if (cfg.proxyPass.isNotBlank()) outbound.put("password", cfg.proxyPass)
+                }
+                else -> {}
+              }
+
+              val tunInbound = JSONObject().apply {
+                put("type", "tun")
+                put("tag", "tun-in")
+                put("address", JSONArray().put("172.19.0.1/30"))
+                put("auto_route", true)
+                put("strict_route", true)
+              }
+
+              val root = JSONObject().apply {
+                put("log", JSONObject().put("level", "info"))
+                put("inbounds", JSONArray().put(tunInbound))
+                put("outbounds", JSONArray()
+                  .put(outbound)
+                  .put(JSONObject().put("type", "direct").put("tag", "direct")))
+                put("route", JSONObject()
+                  .put("auto_detect_interface", true)
+                  .put("final", "proxy"))
+              }
+              return root.toString(2)
+            }
+
+            private fun applyTlsAndTransport(outbound: JSONObject, cfg: TunnelConfig) {
+              if (cfg.tls || cfg.protocol == TunnelProtocol.TROJAN) {
+                val tlsObj = JSONObject().put("enabled", true)
+                val serverName = cfg.sni.ifBlank { cfg.host }
+                if (serverName.isNotBlank()) tlsObj.put("server_name", serverName)
+                outbound.put("tls", tlsObj)
+              }
+
+              when (cfg.network.lowercase()) {
+                "ws" -> {
+                  val t = JSONObject().put("type", "ws")
+                  if (cfg.path.isNotBlank()) t.put("path", cfg.path)
+                  val hdr = cfg.hostHeader.ifBlank { cfg.sni }
+                  if (hdr.isNotBlank()) t.put("headers", JSONObject().put("Host", hdr))
+                  outbound.put("transport", t)
+                }
+                "grpc" -> {
+                  val t = JSONObject().put("type", "grpc")
+                  if (cfg.path.isNotBlank()) t.put("service_name", cfg.path)
+                  outbound.put("transport", t)
+                }
+                "httpupgrade" -> {
+                  val t = JSONObject().put("type", "httpupgrade")
+                  if (cfg.path.isNotBlank()) t.put("path", cfg.path)
+                  val hdr = cfg.hostHeader.ifBlank { cfg.sni }
+                  if (hdr.isNotBlank()) t.put("host", hdr)
+                  outbound.put("transport", t)
+                }
+              }
+            }
+          }
+          EOF
+          cat > app/src/main/java/com/azis/alltunnel/NetworkProbe.kt <<'EOF'
+          package com.azis.alltunnel
+
+          import java.io.BufferedReader
+          import java.io.InputStreamReader
+          import java.net.InetSocketAddress
+          import java.net.Socket
+          import javax.net.ssl.SSLSocket
+          import javax.net.ssl.SSLSocketFactory
+
+          object NetworkProbe {
+            fun run(cfg: TunnelConfig, log: (String) -> Unit): Boolean {
+              if (cfg.protocol == TunnelProtocol.OPENVPN) {
+                val ok = cfg.ovpnConfig.contains("remote ", ignoreCase = true)
+                log(if (ok) "Config .ovpn valid (baris 'remote' ditemukan)." else "Config .ovpn belum berisi baris 'remote'.")
+                return ok
+              }
+              if (cfg.protocol == TunnelProtocol.SLOWDNS) {
+                log("SlowDNS menggunakan UDP ke resolver ${cfg.dnsResolver} (NS: ${cfg.dnsNs}).")
+                return cfg.dnsNs.isNotBlank() && cfg.dnsResolver.isNotBlank()
+              }
+              if (cfg.protocol == TunnelProtocol.WIREGUARD) {
+                log("WireGuard menggunakan UDP ke ${cfg.host}:${cfg.port}; tes TCP dilewati.")
+                return cfg.host.isNotBlank() && cfg.wgPrivateKey.isNotBlank() && cfg.wgPeerPublicKey.isNotBlank()
+              }
+              if (cfg.host.isBlank()) {
+                log("Host / server kosong.")
+                return false
+              }
+
+              var rawSocket: Socket? = null
+              var tlsSocket: SSLSocket? = null
+              return try {
+                val start = System.currentTimeMillis()
+                log("Menghubungi TCP ${cfg.host}:${cfg.port}...")
+                rawSocket = Socket()
+                rawSocket.connect(InetSocketAddress(cfg.host, cfg.port), 5000)
+                val tcpMs = System.currentTimeMillis() - start
+                log("TCP OK (${tcpMs} ms)")
+
+                val activeSocket: Socket
+                if (cfg.tls || (cfg.protocol == TunnelProtocol.SSH && cfg.sshMode.contains("SSL"))) {
+                  val sniHost = cfg.sni.ifBlank { cfg.host }
+                  log("TLS handshake (SNI: $sniHost)...")
+                  val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                  tlsSocket = factory.createSocket(rawSocket, sniHost, cfg.port, true) as SSLSocket
+                  tlsSocket.soTimeout = 5000
+                  tlsSocket.startHandshake()
+                  log("TLS OK (${tlsSocket.session.protocol} / ${tlsSocket.session.cipherSuite})")
+                  activeSocket = tlsSocket
+                } else {
+                  activeSocket = rawSocket
+                }
+
+                if (cfg.protocol == TunnelProtocol.SSH) {
+                  activeSocket.soTimeout = 4000
+                  if (cfg.payload.isNotBlank()) {
+                    val prepared = cfg.payload
+                      .replace("[host]", cfg.host)
+                      .replace("[crlf]", "\r\n")
+                      .replace("[protocol]", "HTTP/1.1")
+                      .replace("\\r\\n", "\r\n")
+                    activeSocket.getOutputStream().write(prepared.toByteArray(Charsets.UTF_8))
+                    activeSocket.getOutputStream().flush()
+                    log("Payload dikirim (${prepared.length} byte).")
+                  }
+                  val reader = BufferedReader(InputStreamReader(activeSocket.getInputStream()))
+                  val firstLine = reader.readLine()
+                  if (!firstLine.isNullOrBlank()) log("Respons server: $firstLine")
+                }
+                true
+              } catch (e: Exception) {
+                log("Tes gagal: ${e.javaClass.simpleName}: ${e.message}")
+                false
+              } finally {
+                try { tlsSocket?.close() } catch (_: Exception) {}
+                try { rawSocket?.close() } catch (_: Exception) {}
               }
             }
           }
           EOF
           cat > app/src/main/java/com/azis/alltunnel/TunnelService.kt <<'EOF'
           package com.azis.alltunnel
+
+          import android.app.Notification
+          import android.app.NotificationChannel
+          import android.app.NotificationManager
+          import android.app.PendingIntent
           import android.content.Intent
+          import android.content.pm.ServiceInfo
           import android.net.VpnService
+          import android.os.Build
+          import android.os.ParcelFileDescriptor
+          import androidx.core.app.NotificationCompat
+
           class TunnelService : VpnService() {
+            private var vpnInterface: ParcelFileDescriptor? = null
+
             override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-              val b = Builder(); b.setSession("ALL TUNNEL"); b.addAddress("10.0.0.2",32); b.addRoute("0.0.0.0",0); b.addDnsServer("8.8.8.8"); b.establish()
-              return START_STICKY
+              when (intent?.action) {
+                ACTION_STOP -> {
+                  emitLog("Menghentikan layanan...")
+                  stopTunnel()
+                  return START_NOT_STICKY
+                }
+                ACTION_START -> {
+                  val raw = intent.getStringExtra(EXTRA_CONFIG_JSON)
+                  if (raw.isNullOrBlank()) {
+                    emitLog("Konfigurasi kosong.")
+                    stopTunnel()
+                    return START_NOT_STICKY
+                  }
+                  val cfg = TunnelConfig.fromJson(raw)
+                  isRunning = true
+                  activeProtocol = cfg.protocol.label
+                  emitStatus(true, "Connecting: ${cfg.protocol.label}")
+                  startForegroundNotif("ALL TUNNEL - ${cfg.protocol.label}")
+                  Thread { handleConnect(cfg) }.start()
+                  return START_NOT_STICKY
+                }
+                else -> {
+                  stopTunnel()
+                  return START_NOT_STICKY
+                }
+              }
             }
+
+            private fun handleConnect(cfg: TunnelConfig) {
+              emitLog("=== Mulai sesi ${cfg.protocol.label} ===")
+              NetworkProbe.run(cfg) { emitLog(it) }
+
+              val hasLibbox = try {
+                Class.forName("io.nekohasekai.libbox.Libbox")
+                true
+              } catch (_: Throwable) {
+                false
+              }
+
+              if (hasLibbox) {
+                emitLog("libbox.aar terdeteksi di app/libs/. Hubungkan panggilan Libbox.newService() menggunakan JSON dari CoreConfigBuilder.")
+              } else {
+                emitLog("Engine native (libbox.aar / ssh / openvpn / dnstt) belum terpasang di app/libs/.")
+                emitLog("Rute TUN 0.0.0.0/0 tidak diaktifkan agar internet HP tetap normal.")
+              }
+
+              stopTunnel()
+            }
+
+            private fun startForegroundNotif(text: String) {
+              val mgr = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val ch = NotificationChannel(CHANNEL_ID, "ALL TUNNEL Service", NotificationManager.IMPORTANCE_LOW)
+                mgr.createNotificationChannel(ch)
+              }
+              val openIntent = PendingIntent.getActivity(
+                this, 0, Intent(this, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+              )
+              val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+                .setSmallIcon(android.R.drawable.ic_lock_lock)
+                .setContentTitle("ALL TUNNEL")
+                .setContentText(text)
+                .setOngoing(true)
+                .setContentIntent(openIntent)
+                .build()
+
+              if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+              } else {
+                startForeground(NOTIF_ID, notif)
+              }
+            }
+
+            private fun stopTunnel() {
+              try { vpnInterface?.close() } catch (_: Exception) {}
+              vpnInterface = null
+              isRunning = false
+              activeProtocol = ""
+              emitStatus(false, "Disconnected")
+              stopForeground(STOP_FOREGROUND_REMOVE)
+              stopSelf()
+            }
+
+            private fun emitLog(message: String) {
+              sendBroadcast(Intent(ACTION_LOG).setPackage(packageName).putExtra(EXTRA_TEXT, message))
+            }
+
+            private fun emitStatus(running: Boolean, text: String) {
+              sendBroadcast(
+                Intent(ACTION_STATUS)
+                  .setPackage(packageName)
+                  .putExtra(EXTRA_RUNNING, running)
+                  .putExtra(EXTRA_TEXT, text)
+              )
+            }
+
+            override fun onRevoke() {
+              emitLog("Izin VPN dicabut sistem.")
+              stopTunnel()
+              super.onRevoke()
+            }
+
+            override fun onDestroy() {
+              try { vpnInterface?.close() } catch (_: Exception) {}
+              isRunning = false
+              super.onDestroy()
+            }
+
+            companion object {
+              const val ACTION_START = "com.azis.alltunnel.START"
+              const val ACTION_STOP = "com.azis.alltunnel.STOP"
+              const val ACTION_LOG = "com.azis.alltunnel.LOG"
+              const val ACTION_STATUS = "com.azis.alltunnel.STATUS"
+              const val EXTRA_CONFIG_JSON = "config_json"
+              const val EXTRA_TEXT = "text"
+              const val EXTRA_RUNNING = "running"
+              private const val CHANNEL_ID = "all_tunnel_vpn"
+              private const val NOTIF_ID = 1001
+              @Volatile var isRunning: Boolean = false
+              @Volatile var activeProtocol: String = ""
+            }
+          }
+          EOF
+          cat > app/src/main/java/com/azis/alltunnel/MainActivity.kt <<'EOF'
+          package com.azis.alltunnel
+
+          import android.Manifest
+          import android.content.BroadcastReceiver
+          import android.content.ClipData
+          import android.content.ClipboardManager
+          import android.content.Context
+          import android.content.Intent
+          import android.content.IntentFilter
+          import android.content.pm.PackageManager
+          import android.net.VpnService
+          import android.os.Build
+          import android.os.Bundle
+          import android.view.View
+          import android.widget.AdapterView
+          import android.widget.ArrayAdapter
+          import android.widget.Button
+          import android.widget.CheckBox
+          import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.Spinner
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.appcompat.app.AlertDialog
+          import androidx.appcompat.app.AppCompatActivity
+          import androidx.core.content.ContextCompat
+          import java.text.SimpleDateFormat
+          import java.util.Date
+          import java.util.Locale
+
+          class MainActivity : AppCompatActivity() {
+            private lateinit var tvStatus: TextView
+            private lateinit var tvLog: TextView
+            private lateinit var etUri: EditText
+            private lateinit var spProtocol: Spinner
+            private lateinit var etProfileName: EditText
+            private lateinit var layoutCommonServer: LinearLayout
+            private lateinit var layoutTlsSni: LinearLayout
+            private lateinit var etHost: EditText
+            private lateinit var etPort: EditText
+            private lateinit var etSni: EditText
+            private lateinit var cbTls: CheckBox
+
+            private lateinit var layoutSsh: LinearLayout
+            private lateinit var spSshMode: Spinner
+            private lateinit var etSshUser: EditText
+            private lateinit var etSshPass: EditText
+            private lateinit var etPayload: EditText
+
+            private lateinit var layoutV2ray: LinearLayout
+            private lateinit var etUuid: EditText
+            private lateinit var spNetwork: Spinner
+            private lateinit var etPath: EditText
+            private lateinit var etHostHeader: EditText
+
+            private lateinit var layoutSs: LinearLayout
+            private lateinit var spSsMethod: Spinner
+            private lateinit var etSsPassword: EditText
+
+            private lateinit var layoutWg: LinearLayout
+            private lateinit var etWgPrivateKey: EditText
+            private lateinit var etWgPeerPublicKey: EditText
+            private lateinit var etWgAddress: EditText
+
+            private lateinit var layoutOvpn: LinearLayout
+            private lateinit var etOvpnConfig: EditText
+
+            private lateinit var layoutDns: LinearLayout
+            private lateinit var etDnsNs: EditText
+            private lateinit var etDnsPubKey: EditText
+            private lateinit var etDnsResolver: EditText
+
+            private lateinit var layoutProxy: LinearLayout
+            private lateinit var spProxyType: Spinner
+            private lateinit var etProxyUser: EditText
+            private lateinit var etProxyPass: EditText
+
+            private lateinit var btnConnect: Button
+            private var pendingConfig: TunnelConfig? = null
+
+            private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
+
+            private val vpnPermLauncher = registerForActivityResult(
+              ActivityResultContracts.StartActivityForResult()
+            ) { result ->
+              if (result.resultCode == RESULT_OK) {
+                pendingConfig?.let { startTunnelService(it) }
+              } else {
+                appendLog("Izin VPN ditolak.")
+              }
+            }
+
+            private val notifPermLauncher = registerForActivityResult(
+              ActivityResultContracts.RequestPermission()
+            ) { granted ->
+              if (!granted) appendLog("Izin notifikasi ditolak; status VPN mungkin tidak tampil.")
+            }
+
+            private val statusReceiver = object : BroadcastReceiver() {
+              override fun onReceive(context: Context?, intent: Intent?) {
+                when (intent?.action) {
+                  TunnelService.ACTION_LOG -> {
+                    val msg = intent.getStringExtra(TunnelService.EXTRA_TEXT) ?: return
+                    appendLog(msg)
+                  }
+                  TunnelService.ACTION_STATUS -> {
+                    val running = intent.getBooleanExtra(TunnelService.EXTRA_RUNNING, false)
+                    val text = intent.getStringExtra(TunnelService.EXTRA_TEXT) ?: if (running) "Connected" else "Disconnected"
+                    updateStatusUi(running, text)
+                  }
+                }
+              }
+            }
+
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+              setContentView(R.layout.activity_main)
+              bindViews()
+              setupSpinners()
+              setupButtons()
+              restoreLastProtocol()
+              if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+              ) {
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+              }
+            }
+
+            override fun onStart() {
+              super.onStart()
+              val filter = IntentFilter().apply {
+                addAction(TunnelService.ACTION_LOG)
+                addAction(TunnelService.ACTION_STATUS)
+              }
+              ContextCompat.registerReceiver(this, statusReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            }
+
+            override fun onResume() {
+              super.onResume()
+              val running = TunnelService.isRunning
+              val label = if (running) "Running: ${TunnelService.activeProtocol}" else "Disconnected"
+              updateStatusUi(running, label)
+            }
+
+            override fun onStop() {
+              try { unregisterReceiver(statusReceiver) } catch (_: Exception) {}
+              super.onStop()
+            }
+
+            private fun bindViews() {
+              tvStatus = findViewById(R.id.tvStatus)
+              tvLog = findViewById(R.id.tvLog)
+              etUri = findViewById(R.id.etUri)
+              spProtocol = findViewById(R.id.spProtocol)
+              etProfileName = findViewById(R.id.etProfileName)
+              layoutCommonServer = findViewById(R.id.layoutCommonServer)
+              layoutTlsSni = findViewById(R.id.layoutTlsSni)
+              etHost = findViewById(R.id.etHost)
+              etPort = findViewById(R.id.etPort)
+              etSni = findViewById(R.id.etSni)
+              cbTls = findViewById(R.id.cbTls)
+
+              layoutSsh = findViewById(R.id.layoutSsh)
+              spSshMode = findViewById(R.id.spSshMode)
+              etSshUser = findViewById(R.id.etSshUser)
+              etSshPass = findViewById(R.id.etSshPass)
+              etPayload = findViewById(R.id.etPayload)
+
+              layoutV2ray = findViewById(R.id.layoutV2ray)
+              etUuid = findViewById(R.id.etUuid)
+              spNetwork = findViewById(R.id.spNetwork)
+              etPath = findViewById(R.id.etPath)
+              etHostHeader = findViewById(R.id.etHostHeader)
+
+              layoutSs = findViewById(R.id.layoutSs)
+              spSsMethod = findViewById(R.id.spSsMethod)
+              etSsPassword = findViewById(R.id.etSsPassword)
+
+              layoutWg = findViewById(R.id.layoutWg)
+              etWgPrivateKey = findViewById(R.id.etWgPrivateKey)
+              etWgPeerPublicKey = findViewById(R.id.etWgPeerPublicKey)
+              etWgAddress = findViewById(R.id.etWgAddress)
+
+              layoutOvpn = findViewById(R.id.layoutOvpn)
+              etOvpnConfig = findViewById(R.id.etOvpnConfig)
+
+              layoutDns = findViewById(R.id.layoutDns)
+              etDnsNs = findViewById(R.id.etDnsNs)
+              etDnsPubKey = findViewById(R.id.etDnsPubKey)
+              etDnsResolver = findViewById(R.id.etDnsResolver)
+
+              layoutProxy = findViewById(R.id.layoutProxy)
+              spProxyType = findViewById(R.id.spProxyType)
+              etProxyUser = findViewById(R.id.etProxyUser)
+              etProxyPass = findViewById(R.id.etProxyPass)
+
+              btnConnect = findViewById(R.id.btnConnect)
+            }
+
+            private fun setupSpinners() {
+              spProtocol.adapter = makeAdapter(TunnelProtocol.values().map { it.label }.toTypedArray())
+              spSshMode.adapter = makeAdapter(arrayOf("Direct", "SSL / TLS", "WebSocket", "SSL + WebSocket"))
+              spNetwork.adapter = makeAdapter(arrayOf("ws", "tcp", "grpc", "httpupgrade"))
+              spSsMethod.adapter = makeAdapter(arrayOf(
+                "aes-256-gcm",
+                "aes-128-gcm",
+                "chacha20-ietf-poly1305",
+                "2022-blake3-aes-128-gcm",
+                "2022-blake3-aes-256-gcm"
+              ))
+              spProxyType.adapter = makeAdapter(arrayOf("SOCKS5", "HTTP"))
+
+              spProtocol.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                  updateProtocolVisibility(TunnelProtocol.values()[position])
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+              }
+            }
+
+            private fun makeAdapter(items: Array<String>): ArrayAdapter<String> {
+              return ArrayAdapter(this, android.R.layout.simple_spinner_item, items).apply {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+              }
+            }
+
+            private fun updateProtocolVisibility(p: TunnelProtocol) {
+              val showServer = p != TunnelProtocol.OPENVPN && p != TunnelProtocol.SLOWDNS
+              val showTls = p == TunnelProtocol.SSH || p == TunnelProtocol.VMESS ||
+                p == TunnelProtocol.VLESS || p == TunnelProtocol.TROJAN || p == TunnelProtocol.PROXY
+
+              layoutCommonServer.visibility = if (showServer) View.VISIBLE else View.GONE
+              layoutTlsSni.visibility = if (showTls) View.VISIBLE else View.GONE
+              layoutSsh.visibility = if (p == TunnelProtocol.SSH) View.VISIBLE else View.GONE
+              layoutV2ray.visibility = if (p == TunnelProtocol.VMESS || p == TunnelProtocol.VLESS || p == TunnelProtocol.TROJAN) View.VISIBLE else View.GONE
+              layoutSs.visibility = if (p == TunnelProtocol.SHADOWSOCKS) View.VISIBLE else View.GONE
+              layoutWg.visibility = if (p == TunnelProtocol.WIREGUARD) View.VISIBLE else View.GONE
+              layoutOvpn.visibility = if (p == TunnelProtocol.OPENVPN) View.VISIBLE else View.GONE
+              layoutDns.visibility = if (p == TunnelProtocol.SLOWDNS) View.VISIBLE else View.GONE
+              layoutProxy.visibility = if (p == TunnelProtocol.PROXY) View.VISIBLE else View.GONE
+            }
+
+            private fun setupButtons() {
+              findViewById<Button>(R.id.btnPaste).setOnClickListener {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                val text = cm.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
+                if (text.isBlank()) {
+                  toast("Clipboard kosong.")
+                } else {
+                  etUri.setText(text)
+                  appendLog("URI ditempel dari clipboard.")
+                }
+              }
+
+              findViewById<Button>(R.id.btnImport).setOnClickListener {
+                val parsed = UriParser.parse(etUri.text.toString())
+                if (parsed == null) {
+                  toast("Format URI tidak dikenali.")
+                  appendLog("Gagal parse URI. Didukung: vmess://, vless://, trojan://, ss://, socks://, http://")
+                } else {
+                  applyConfigToForm(parsed)
+                  saveProfile(parsed)
+                  appendLog("Berhasil import ${parsed.protocol.label}: ${parsed.host}:${parsed.port}")
+                }
+              }
+
+              findViewById<Button>(R.id.btnSave).setOnClickListener {
+                val cfg = readConfigFromForm()
+                saveProfile(cfg)
+                appendLog("Profil ${cfg.protocol.label} disimpan.")
+                toast("Profil tersimpan.")
+              }
+
+              findViewById<Button>(R.id.btnLoad).setOnClickListener {
+                val proto = selectedProtocol()
+                val raw = prefs().getString("profile_${proto.name}", null)
+                if (raw == null) {
+                  toast("Belum ada profil tersimpan untuk ${proto.label}.")
+                } else {
+                  applyConfigToForm(TunnelConfig.fromJson(raw))
+                  appendLog("Profil ${proto.label} dimuat.")
+                }
+              }
+
+              findViewById<Button>(R.id.btnTest).setOnClickListener {
+                val cfg = readConfigFromForm()
+                appendLog("Menjalankan tes ${cfg.protocol.label}...")
+                Thread {
+                  NetworkProbe.run(cfg) { msg -> runOnUiThread { appendLog(msg) } }
+                }.start()
+              }
+
+              findViewById<Button>(R.id.btnGenerateConfig).setOnClickListener {
+                val cfg = readConfigFromForm()
+                val json = CoreConfigBuilder.buildSingBoxConfig(cfg)
+                AlertDialog.Builder(this)
+                  .setTitle("JSON Core (${cfg.protocol.name})")
+                  .setMessage(json)
+                  .setPositiveButton("Salin") { _, _ ->
+                    val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("all_tunnel_config", json))
+                    toast("JSON disalin ke clipboard.")
+                  }
+                  .setNegativeButton("Tutup", null)
+                  .show()
+              }
+
+              findViewById<Button>(R.id.btnClearLog).setOnClickListener {
+                tvLog.text = ""
+              }
+
+              btnConnect.setOnClickListener {
+                if (TunnelService.isRunning) {
+                  startService(Intent(this, TunnelService::class.java).setAction(TunnelService.ACTION_STOP))
+                  return@setOnClickListener
+                }
+                val cfg = readConfigFromForm()
+                if (!validateConfig(cfg)) return@setOnClickListener
+                saveProfile(cfg)
+                pendingConfig = cfg
+                val prepare = VpnService.prepare(this)
+                if (prepare != null) {
+                  vpnPermLauncher.launch(prepare)
+                } else {
+                  startTunnelService(cfg)
+                }
+              }
+            }
+
+            private fun validateConfig(cfg: TunnelConfig): Boolean {
+              return when (cfg.protocol) {
+                TunnelProtocol.OPENVPN -> if (cfg.ovpnConfig.isBlank()) { toast("Isi config .ovpn terlebih dahulu."); false } else true
+                TunnelProtocol.SLOWDNS -> if (cfg.dnsNs.isBlank()) { toast("Isi Nameserver NS terlebih dahulu."); false } else true
+                else -> if (cfg.host.isBlank()) { toast("Isi Host / Server terlebih dahulu."); false } else true
+              }
+            }
+
+            private fun startTunnelService(cfg: TunnelConfig) {
+              val intent = Intent(this, TunnelService::class.java).apply {
+                action = TunnelService.ACTION_START
+                putExtra(TunnelService.EXTRA_CONFIG_JSON, cfg.toJson())
+              }
+              ContextCompat.startForegroundService(this, intent)
+            }
+
+            private fun selectedProtocol(): TunnelProtocol {
+              return TunnelProtocol.values()[spProtocol.selectedItemPosition]
+            }
+
+            private fun readConfigFromForm(): TunnelConfig {
+              return TunnelConfig(
+                protocol = selectedProtocol(),
+                profileName = etProfileName.text.toString().trim(),
+                host = etHost.text.toString().trim(),
+                port = etPort.text.toString().trim().toIntOrNull() ?: 443,
+                sni = etSni.text.toString().trim(),
+                tls = cbTls.isChecked,
+                sshMode = spSshMode.selectedItem?.toString() ?: "Direct",
+                sshUser = etSshUser.text.toString().trim(),
+                sshPass = etSshPass.text.toString(),
+                payload = etPayload.text.toString(),
+                uuid = etUuid.text.toString().trim(),
+                network = spNetwork.selectedItem?.toString() ?: "ws",
+                path = etPath.text.toString().trim(),
+                hostHeader = etHostHeader.text.toString().trim(),
+                ssMethod = spSsMethod.selectedItem?.toString() ?: "aes-256-gcm",
+                ssPassword = etSsPassword.text.toString(),
+                wgPrivateKey = etWgPrivateKey.text.toString().trim(),
+                wgPeerPublicKey = etWgPeerPublicKey.text.toString().trim(),
+                wgAddress = etWgAddress.text.toString().trim().ifBlank { "10.0.0.2/32" },
+                ovpnConfig = etOvpnConfig.text.toString(),
+                dnsNs = etDnsNs.text.toString().trim(),
+                dnsPubKey = etDnsPubKey.text.toString().trim(),
+                dnsResolver = etDnsResolver.text.toString().trim().ifBlank { "1.1.1.1:53" },
+                proxyType = spProxyType.selectedItem?.toString() ?: "SOCKS5",
+                proxyUser = etProxyUser.text.toString().trim(),
+                proxyPass = etProxyPass.text.toString()
+              )
+            }
+
+            private fun applyConfigToForm(cfg: TunnelConfig) {
+              spProtocol.setSelection(cfg.protocol.ordinal)
+              updateProtocolVisibility(cfg.protocol)
+              etProfileName.setText(cfg.profileName)
+              etHost.setText(cfg.host)
+              etPort.setText(cfg.port.toString())
+              etSni.setText(cfg.sni)
+              cbTls.isChecked = cfg.tls
+              selectSpinnerItem(spSshMode, cfg.sshMode)
+              etSshUser.setText(cfg.sshUser)
+              etSshPass.setText(cfg.sshPass)
+              etPayload.setText(cfg.payload)
+              etUuid.setText(cfg.uuid)
+              selectSpinnerItem(spNetwork, cfg.network)
+              etPath.setText(cfg.path)
+              etHostHeader.setText(cfg.hostHeader)
+              selectSpinnerItem(spSsMethod, cfg.ssMethod)
+              etSsPassword.setText(cfg.ssPassword)
+              etWgPrivateKey.setText(cfg.wgPrivateKey)
+              etWgPeerPublicKey.setText(cfg.wgPeerPublicKey)
+              etWgAddress.setText(cfg.wgAddress)
+              etOvpnConfig.setText(cfg.ovpnConfig)
+              etDnsNs.setText(cfg.dnsNs)
+              etDnsPubKey.setText(cfg.dnsPubKey)
+              etDnsResolver.setText(cfg.dnsResolver)
+              selectSpinnerItem(spProxyType, cfg.proxyType)
+              etProxyUser.setText(cfg.proxyUser)
+              etProxyPass.setText(cfg.proxyPass)
+            }
+
+            private fun selectSpinnerItem(sp: Spinner, value: String) {
+              for (i in 0 until sp.count) {
+                if (sp.getItemAtPosition(i).toString().equals(value, ignoreCase = true)) {
+                  sp.setSelection(i)
+                  return
+                }
+              }
+            }
+
+            private fun prefs() = getSharedPreferences("all_tunnel_prefs", MODE_PRIVATE)
+
+            private fun saveProfile(cfg: TunnelConfig) {
+              prefs().edit()
+                .putString("last_protocol", cfg.protocol.name)
+                .putString("profile_${cfg.protocol.name}", cfg.toJson())
+                .apply()
+            }
+
+            private fun restoreLastProtocol() {
+              val last = prefs().getString("last_protocol", null) ?: return
+              val proto = TunnelProtocol.values().firstOrNull { it.name == last } ?: return
+              val raw = prefs().getString("profile_${proto.name}", null)
+              if (raw != null) applyConfigToForm(TunnelConfig.fromJson(raw))
+              else spProtocol.setSelection(proto.ordinal)
+            }
+
+            private fun updateStatusUi(running: Boolean, text: String) {
+              tvStatus.text = "Status: $text"
+              if (running) {
+                tvStatus.setTextColor(0xFF065F46.toInt())
+                tvStatus.setBackgroundColor(0xFFD1FAE5.toInt())
+                btnConnect.text = "DISCONNECT"
+              } else {
+                tvStatus.setTextColor(0xFF991B1B.toInt())
+                tvStatus.setBackgroundColor(0xFFFEE2E2.toInt())
+                btnConnect.text = "CONNECT"
+              }
+            }
+
+            private fun appendLog(msg: String) {
+              val ts = timeFmt.format(Date())
+              val line = "[$ts] $msg"
+              val current = tvLog.text.toString()
+              val updated = if (current.isBlank()) line else "$current\n$line"
+              tvLog.text = if (updated.length > 6000) updated.takeLast(6000) else updated
+            }
+
+            private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
           }
           EOF
           gradle wrapper --gradle-version 8.7
