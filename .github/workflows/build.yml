@@ -11,8 +11,9 @@ jobs:
           distribution: 'temurin'
       - name: Buat Project Android Otomatis
         run: |
+          rm -rf app/src/main/java/com/alltunnel
           mkdir -p app/libs
-          curl -fSL -o app/libs/libbox.aar https://github.com/Azisfazrin/all-tunnel/releases/download/libbox-latest/libbox.aar
+          curl -fsSL -o app/libs/libbox.aar https://github.com/Azisfazrin/all-tunnel/releases/download/libbox-latest/libbox.aar
           ls -lh app/libs/libbox.aar
           mkdir -p app/src/main/java/com/azis/alltunnel
           mkdir -p app/src/main/res/layout
@@ -1393,9 +1394,11 @@ jobs:
 
               try {
                 if (!libboxReady) {
+                  val workDir = getExternalFilesDir(null) ?: filesDir
+                  if (!workDir.exists()) workDir.mkdirs()
                   val setup = SetupOptions().apply {
                     basePath = filesDir.path
-                    workingPath = (getExternalFilesDir(null) ?: filesDir).path
+                    workingPath = workDir.path
                     tempPath = cacheDir.path
                   }
                   Libbox.setup(setup)
@@ -1406,6 +1409,10 @@ jobs:
                 emitLog("Menjalankan libbox TUN...")
                 val service = Libbox.newService(configJson, this)
                 service.start()
+                if (!isRunning) {
+                  try { service.close() } catch (_: Throwable) {}
+                  return
+                }
                 boxService = service
                 emitStatus(true, "Connected: ${cfg.protocol.label}")
                 emitLog("TUN aktif via libbox.")
@@ -1422,17 +1429,22 @@ jobs:
             }
 
             override fun openTun(options: TunOptions): Int {
+              val mtu = options.getMTU()
               val builder = Builder()
                 .setSession("ALL TUNNEL")
-                .setMtu(options.getMTU())
+                .setMtu(if (mtu > 0) mtu else 1500)
 
               var hasAddress = false
-              val inet4 = options.getInet4Address()
-              while (inet4.hasNext()) {
-                val p = inet4.next()
-                builder.addAddress(p.address(), p.prefix())
-                hasAddress = true
-              }
+              try {
+                val inet4 = options.getInet4Address()
+                if (inet4 != null) {
+                  while (inet4.hasNext()) {
+                    val p = inet4.next()
+                    builder.addAddress(p.address(), p.prefix())
+                    hasAddress = true
+                  }
+                }
+              } catch (_: Throwable) {}
               if (!hasAddress) {
                 builder.addAddress("172.19.0.1", 30)
               }
@@ -1442,7 +1454,7 @@ jobs:
               }
 
               try {
-                val dns = options.getDNSServerAddress().getValue()
+                val dns = options.getDNSServerAddress()?.getValue()
                 if (!dns.isNullOrBlank()) {
                   builder.addDnsServer(dns)
                 } else {
@@ -1545,13 +1557,18 @@ jobs:
               activeProtocol = ""
               val service = boxService
               boxService = null
-              try { service?.close() } catch (_: Throwable) {}
               val pfd = vpnInterface
               vpnInterface = null
-              try { pfd?.close() } catch (_: Throwable) {}
               emitStatus(false, "Disconnected")
-              stopForeground(STOP_FOREGROUND_REMOVE)
-              stopSelf()
+              Thread {
+                try {
+                  try { service?.close() } catch (_: Throwable) {}
+                  try { pfd?.close() } catch (_: Throwable) {}
+                } finally {
+                  try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Throwable) {}
+                  try { stopSelf() } catch (_: Throwable) {}
+                }
+              }.start()
             }
 
             private fun emitLog(message: String) {
@@ -1576,11 +1593,13 @@ jobs:
             override fun onDestroy() {
               val service = boxService
               boxService = null
-              try { service?.close() } catch (_: Throwable) {}
               val pfd = vpnInterface
               vpnInterface = null
-              try { pfd?.close() } catch (_: Throwable) {}
               isRunning = false
+              Thread {
+                try { service?.close() } catch (_: Throwable) {}
+                try { pfd?.close() } catch (_: Throwable) {}
+              }.start()
               super.onDestroy()
             }
 
@@ -1595,146 +1614,6 @@ jobs:
               private const val CHANNEL_ID = "all_tunnel_vpn"
               private const val NOTIF_ID = 1001
               @Volatile private var libboxReady: Boolean = false
-              @Volatile var isRunning: Boolean = false
-              @Volatile var activeProtocol: String = ""
-            }
-          }
-          EOF
-
-          import android.app.Notification
-          import android.app.NotificationChannel
-          import android.app.NotificationManager
-          import android.app.PendingIntent
-          import android.content.Intent
-          import android.content.pm.ServiceInfo
-          import android.net.VpnService
-          import android.os.Build
-          import android.os.ParcelFileDescriptor
-          import androidx.core.app.NotificationCompat
-
-          class TunnelService : VpnService() {
-            private var vpnInterface: ParcelFileDescriptor? = null
-
-            override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-              when (intent?.action) {
-                ACTION_STOP -> {
-                  emitLog("Menghentikan layanan...")
-                  stopTunnel()
-                  return START_NOT_STICKY
-                }
-                ACTION_START -> {
-                  val raw = intent.getStringExtra(EXTRA_CONFIG_JSON)
-                  if (raw.isNullOrBlank()) {
-                    emitLog("Konfigurasi kosong.")
-                    stopTunnel()
-                    return START_NOT_STICKY
-                  }
-                  val cfg = TunnelConfig.fromJson(raw)
-                  isRunning = true
-                  activeProtocol = cfg.protocol.label
-                  emitStatus(true, "Connecting: ${cfg.protocol.label}")
-                  startForegroundNotif("ALL TUNNEL - ${cfg.protocol.label}")
-                  Thread { handleConnect(cfg) }.start()
-                  return START_NOT_STICKY
-                }
-                else -> {
-                  stopTunnel()
-                  return START_NOT_STICKY
-                }
-              }
-            }
-
-            private fun handleConnect(cfg: TunnelConfig) {
-              emitLog("=== Mulai sesi ${cfg.protocol.label} ===")
-              NetworkProbe.run(cfg) { emitLog(it) }
-
-              val hasLibbox = try {
-                Class.forName("io.nekohasekai.libbox.Libbox")
-                true
-              } catch (_: Throwable) {
-                false
-              }
-
-              if (hasLibbox) {
-                emitLog("libbox.aar terdeteksi di app/libs/. Hubungkan panggilan Libbox.newService() menggunakan JSON dari CoreConfigBuilder.")
-              } else {
-                emitLog("Engine native (libbox.aar / ssh / openvpn / dnstt) belum terpasang di app/libs/.")
-                emitLog("Rute TUN 0.0.0.0/0 tidak diaktifkan agar internet HP tetap normal.")
-              }
-
-              stopTunnel()
-            }
-
-            private fun startForegroundNotif(text: String) {
-              val mgr = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-              if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val ch = NotificationChannel(CHANNEL_ID, "ALL TUNNEL Service", NotificationManager.IMPORTANCE_LOW)
-                mgr.createNotificationChannel(ch)
-              }
-              val openIntent = PendingIntent.getActivity(
-                this, 0, Intent(this, MainActivity::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-              )
-              val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_lock_lock)
-                .setContentTitle("ALL TUNNEL")
-                .setContentText(text)
-                .setOngoing(true)
-                .setContentIntent(openIntent)
-                .build()
-
-              if (Build.VERSION.SDK_INT >= 34) {
-                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-              } else {
-                startForeground(NOTIF_ID, notif)
-              }
-            }
-
-            private fun stopTunnel() {
-              try { vpnInterface?.close() } catch (_: Exception) {}
-              vpnInterface = null
-              isRunning = false
-              activeProtocol = ""
-              emitStatus(false, "Disconnected")
-              stopForeground(STOP_FOREGROUND_REMOVE)
-              stopSelf()
-            }
-
-            private fun emitLog(message: String) {
-              sendBroadcast(Intent(ACTION_LOG).setPackage(packageName).putExtra(EXTRA_TEXT, message))
-            }
-
-            private fun emitStatus(running: Boolean, text: String) {
-              sendBroadcast(
-                Intent(ACTION_STATUS)
-                  .setPackage(packageName)
-                  .putExtra(EXTRA_RUNNING, running)
-                  .putExtra(EXTRA_TEXT, text)
-              )
-            }
-
-            override fun onRevoke() {
-              emitLog("Izin VPN dicabut sistem.")
-              stopTunnel()
-              super.onRevoke()
-            }
-
-            override fun onDestroy() {
-              try { vpnInterface?.close() } catch (_: Exception) {}
-              isRunning = false
-              super.onDestroy()
-            }
-
-            companion object {
-              const val ACTION_START = "com.azis.alltunnel.START"
-              const val ACTION_STOP = "com.azis.alltunnel.STOP"
-              const val ACTION_LOG = "com.azis.alltunnel.LOG"
-              const val ACTION_STATUS = "com.azis.alltunnel.STATUS"
-              const val EXTRA_CONFIG_JSON = "config_json"
-              const val EXTRA_TEXT = "text"
-              const val EXTRA_RUNNING = "running"
-              private const val CHANNEL_ID = "all_tunnel_vpn"
-              private const val NOTIF_ID = 1001
               @Volatile var isRunning: Boolean = false
               @Volatile var activeProtocol: String = ""
             }
