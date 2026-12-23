@@ -26,14 +26,35 @@ jobs:
             id 'org.jetbrains.kotlin.android' version '2.0.20' apply false
           }
           EOF
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          EOF
           cat > app/build.gradle <<'EOF'
-          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+          plugins {
+            id 'com.android.application'
+            id 'org.jetbrains.kotlin.android'
+          }
           android {
             namespace 'com.azis.alltunnel'
             compileSdk 34
-            defaultConfig { applicationId "com.azis.alltunnel"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }
+            defaultConfig {
+              applicationId "com.azis.alltunnel"
+              minSdk 24
+              targetSdk 34
+              versionCode 1
+              versionName "1.0"
+            }
+            compileOptions {
+              sourceCompatibility JavaVersion.VERSION_17
+              targetCompatibility JavaVersion.VERSION_17
+            }
+            kotlinOptions {
+              jvmTarget = '17'
+            }
           }
-          dependencies { implementation 'androidx.appcompat:appcompat:1.7.0' }
+          dependencies {
+            implementation 'androidx.appcompat:appcompat:1.7.0'
+          }
           EOF
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
