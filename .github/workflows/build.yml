@@ -1492,86 +1492,39 @@ jobs:
               }
             }
 
-            private fun readTunBool(options: TunOptions, methodName: String, fallback: Boolean): Boolean {
-              return try {
-                val method = options.javaClass.getMethod(methodName)
-                val value = method.invoke(options) as? Boolean ?: return fallback
-                value
-              } catch (_: Throwable) {
-                fallback
-              }
-            }
-
             override fun openTun(options: TunOptions): Int {
-              trace("[TUN] 1. masuk openTun (bypass getMTU)")
+              trace("[TUN] 1. masuk openTun (bypass options reflection)")
               return try {
                 val mtu = 1400
-                trace("[TUN] 2b. pakai mtu=$mtu")
-
-                val autoRoute = readTunBool(options, "getAutoRoute", true)
-                trace("[TUN] 3b. autoRoute=$autoRoute")
+                val autoRoute = true
+                trace("[TUN] 2. pakai mtu=$mtu, autoRoute=$autoRoute")
 
                 val builder = Builder()
                   .setSession("ALL TUNNEL")
                   .setMtu(mtu)
+                  .addAddress("172.19.0.1", 30)
 
-                var addedAddress = false
-                try {
-                  val getInet4 = options.javaClass.getMethod("getInet4Address")
-                  val inet4 = getInet4.invoke(options)
-                  if (inet4 != null) {
-                    val hasNext = inet4.javaClass.getMethod("hasNext")
-                    val next = inet4.javaClass.getMethod("next")
-                    while (hasNext.invoke(inet4) as? Boolean == true) {
-                      val prefix = next.invoke(inet4) ?: continue
-                      val addr = prefix.javaClass.getMethod("address").invoke(prefix)?.toString()
-                      val len = (prefix.javaClass.getMethod("prefix").invoke(prefix) as? Number)?.toInt()
-                      if (!addr.isNullOrBlank() && len != null) {
-                        builder.addAddress(addr, len)
-                        addedAddress = true
-                        trace("[TUN] 4b. addAddress $addr/$len")
-                      }
-                    }
-                  }
-                } catch (e: Throwable) {
-                  traceError("[TUN] inet4 fallback warn", e)
-                }
-                if (!addedAddress) {
-                  builder.addAddress("172.19.0.1", 30)
-                  trace("[TUN] 4c. fallback addAddress 172.19.0.1/30")
-                }
+                trace("[TUN] 3. addAddress 172.19.0.1/30 OK")
 
                 if (autoRoute) {
                   builder.addRoute("0.0.0.0", 0)
-                  trace("[TUN] 5. addRoute 0.0.0.0/0")
+                  trace("[TUN] 4. addRoute 0.0.0.0/0 OK")
                 }
 
-                var dnsAdded = false
-                try {
-                  val dnsObj = options.javaClass.getMethod("getDNSServerAddress").invoke(options)
-                  val dnsVal = dnsObj?.javaClass?.getMethod("getValue")?.invoke(dnsObj)?.toString()
-                  if (!dnsVal.isNullOrBlank()) {
-                    builder.addDnsServer(dnsVal)
-                    dnsAdded = true
-                    trace("[TUN] 6b. addDnsServer $dnsVal")
-                  }
-                } catch (_: Throwable) {}
-                if (!dnsAdded) {
-                  builder.addDnsServer("1.1.1.1")
-                  trace("[TUN] 6b. fallback addDnsServer 1.1.1.1")
-                }
+                builder.addDnsServer("1.1.1.1")
+                trace("[TUN] 5. addDnsServer 1.1.1.1 OK")
 
                 try {
                   builder.addDisallowedApplication(packageName)
-                  trace("[TUN] 7. addDisallowedApplication($packageName)")
+                  trace("[TUN] 6. addDisallowedApplication($packageName) OK")
                 } catch (e: Throwable) {
                   traceError("[TUN] disallow warn", e)
                 }
 
-                trace("[TUN] 8. builder.establish() mulai...")
+                trace("[TUN] 7. builder.establish() mulai...")
                 val pfd = builder.establish() ?: throw IllegalStateException("Gagal membuat interface TUN")
                 vpnInterface = pfd
-                trace("[TUN] 8b. builder.establish() OK fd=${pfd.fd}")
+                trace("[TUN] 7b. builder.establish() OK fd=${pfd.fd}")
                 pfd.fd
               } catch (e: Throwable) {
                 traceError("[TUN] ERR di openTun", e)
