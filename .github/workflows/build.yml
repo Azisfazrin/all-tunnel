@@ -12,6 +12,8 @@ jobs:
       - name: Buat Project Android Otomatis
         run: |
           mkdir -p app/libs
+          curl -fSL -o app/libs/libbox.aar https://github.com/Azisfazrin/all-tunnel/releases/download/libbox-latest/libbox.aar
+          ls -lh app/libs/libbox.aar
           mkdir -p app/src/main/java/com/azis/alltunnel
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/values
