@@ -2527,7 +2527,6 @@ jobs:
           EOF
           gradle wrapper --gradle-version 8.7
       - name: Build APK
-        run: ./gradlew assembleDebug
       - name: Patch openTun diagnostic
         run: |
           python3 - <<'PY'
@@ -2711,6 +2710,7 @@ jobs:
           p.write_text(out, encoding="utf-8")
           print(f"OK patched {p} | log_fn={log_fn} | fd_var={fd_var}")
           PY
+        run: ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: ALL-TUNNEL-APK
