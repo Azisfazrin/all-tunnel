@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK (VMess Focus)
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -1187,15 +1187,48 @@ jobs:
                 put("strict_route", true)
               }
 
+              val dnsServers = JSONArray()
+                .put(JSONObject()
+                  .put("tag", "dns-remote")
+                  .put("address", "1.1.1.1")
+                  .put("detour", "proxy"))
+                .put(JSONObject()
+                  .put("tag", "dns-direct")
+                  .put("address", "local")
+                  .put("detour", "direct"))
+
+              val dnsRules = JSONArray()
+                .put(JSONObject()
+                  .put("outbound", "any")
+                  .put("server", "dns-direct"))
+
+              val dnsObj = JSONObject()
+                .put("servers", dnsServers)
+                .put("rules", dnsRules)
+                .put("final", "dns-remote")
+                .put("strategy", "ipv4_only")
+
+              val routeRules = JSONArray()
+                .put(JSONObject()
+                  .put("protocol", "dns")
+                  .put("outbound", "dns-out"))
+
+              val routeObj = JSONObject()
+                .put("auto_detect_interface", true)
+                .put("rules", routeRules)
+                .put("final", "proxy")
+
+              val outbounds = JSONArray()
+                .put(outbound)
+                .put(JSONObject().put("type", "direct").put("tag", "direct"))
+                .put(JSONObject().put("type", "dns").put("tag", "dns-out"))
+
               val root = JSONObject().apply {
                 put("log", JSONObject().put("level", "info"))
+                put("dns", dnsObj)
                 put("inbounds", JSONArray().put(tunInbound))
-                put("outbounds", JSONArray()
-                  .put(outbound)
-                  .put(JSONObject().put("type", "direct").put("tag", "direct")))
-                put("route", JSONObject()
-                  .put("auto_detect_interface", true)
-                  .put("final", "proxy"))
+                put("outbounds", outbounds)
+                put("route", routeObj)
               }
               return root.toString(2)
             }
@@ -1212,7 +1245,7 @@ jobs:
                 "ws" -> {
                   val t = JSONObject().put("type", "ws")
                   if (cfg.path.isNotBlank()) t.put("path", cfg.path)
-                  val hdr = cfg.hostHeader.ifBlank { cfg.sni }
+                  val hdr = cfg.hostHeader.ifBlank { cfg.host }
                   if (hdr.isNotBlank()) t.put("headers", JSONObject().put("Host", hdr))
                   outbound.put("transport", t)
                 }
@@ -1427,7 +1460,7 @@ jobs:
                 cfg.protocol == TunnelProtocol.OPENVPN ||
                 cfg.protocol == TunnelProtocol.SLOWDNS
               ) {
-                trace("Engine ${cfg.protocol.label} belum dipasang (lanjut di Tahap 3).")
+                trace("[SSH-ISOLATED] Jalur SSH/OpenVPN/SlowDNS dipisahkan dari libbox; gunakan engine terpisah di Tahap 3.")
                 stopTunnel()
                 return
               }
