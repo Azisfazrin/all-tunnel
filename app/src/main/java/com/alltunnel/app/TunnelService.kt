@@ -242,7 +242,10 @@ class TunnelService : VpnService(), PlatformInterface {
 
     override fun readWIFIState(): WIFIState? = null
 
-    override fun systemCertificates(): StringIterator? = null
+    override fun usePlatformDefaultInterfaceMonitor(): Boolean = false
+
+    override fun usePlatformInterfaceGetter(): Boolean = false
+
 
     override fun sendNotification(notification: LibboxNotification) {}
 }
