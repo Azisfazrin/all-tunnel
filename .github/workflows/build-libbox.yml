@@ -1,0 +1,95 @@
+name: Build libbox.aar
+
+on:
+  workflow_dispatch:
+    inputs:
+      singbox_tag:
+        description: 'Tag versi sing-box'
+        required: true
+        default: 'v1.10.7'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Clone sing-box
+        env:
+          SINGBOX_TAG: ${{ inputs.singbox_tag }}
+        run: |
+          git clone --depth 1 --branch "$SINGBOX_TAG" https://github.com/SagerNet/sing-box.git sing-box
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: sing-box/go.mod
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Siapkan Android NDK
+        run: |
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          if [ -d "$SDK_DIR/ndk" ] && [ -n "$(ls -A "$SDK_DIR/ndk")" ]; then
+            NDK_VER=$(ls -1 "$SDK_DIR/ndk" | sort -V | tail -n 1)
+            NDK_DIR="$SDK_DIR/ndk/$NDK_VER"
+          else
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+            "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" "ndk;26.3.11579264"
+            NDK_DIR="$SDK_DIR/ndk/26.3.11579264"
+          fi
+          echo "Memakai NDK: $NDK_DIR"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$NDK_DIR" >> "$GITHUB_ENV"
+
+      - name: Build libbox.aar
+        working-directory: sing-box
+        env:
+          SINGBOX_TAG: ${{ inputs.singbox_tag }}
+        run: |
+          GOPATH_BIN="$(go env GOPATH)/bin"
+          echo "$GOPATH_BIN" >> "$GITHUB_PATH"
+          export PATH="$PATH:$GOPATH_BIN"
+          make lib_install
+          VER="${SINGBOX_TAG#v}"
+          gomobile bind -v \
+            -androidapi 21 \
+            -javapkg=io.nekohasekai \
+            -libname=box \
+            -target android/arm64,android/arm \
+            -tags "with_gvisor,with_quic,with_dhcp,with_wireguard,with_utls,with_clash_api" \
+            -trimpath \
+            -ldflags "-X 'github.com/sagernet/sing-box/constant.Version=$VER' -s -w -buildid=" \
+            -o "$GITHUB_WORKSPACE/libbox.aar" \
+            ./experimental/libbox
+          ls -lh "$GITHUB_WORKSPACE/libbox.aar"
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: libbox-aar
+          path: libbox.aar
+
+      - name: Publish ke GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SINGBOX_TAG: ${{ inputs.singbox_tag }}
+        run: |
+          TAG="libbox-latest"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" libbox.aar --clobber
+          else
+            gh release create "$TAG" libbox.aar \
+              --title "libbox.aar ($SINGBOX_TAG)" \
+              --notes "Auto-built dari SagerNet/sing-box $SINGBOX_TAG"
+          fi
