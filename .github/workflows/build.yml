@@ -1,0 +1,104 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+      - name: Buat Project Android Otomatis
+        run: |
+          mkdir -p app/src/main/java/com/azis/alltunnel
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/values
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositories { google(); mavenCentral() } }
+          rootProject.name = "all-tunnel"
+          include ':app'
+          EOF
+          cat > build.gradle <<'EOF'
+          plugins {
+            id 'com.android.application' version '8.5.2' apply false
+            id 'org.jetbrains.kotlin.android' version '2.0.20' apply false
+          }
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+          android {
+            namespace 'com.azis.alltunnel'
+            compileSdk 34
+            defaultConfig { applicationId "com.azis.alltunnel"; minSdk 24; targetSdk 34; versionCode 1; versionName "1.0" }
+          }
+          dependencies { implementation 'androidx.appcompat:appcompat:1.7.0' }
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <uses-permission android:name="android.permission.INTERNET"/>
+            <application android:label="ALL TUNNEL" android:theme="@style/Theme.AppCompat.Light.NoActionBar">
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+              <service android:name=".TunnelService" android:permission="android.permission.BIND_VPN_SERVICE" android:exported="true">
+                <intent-filter><action android:name="android.net.VpnService"/></intent-filter>
+              </service>
+            </application>
+          </manifest>
+          EOF
+          cat > app/src/main/res/layout/activity_main.xml <<'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="vertical" android:padding="16dp" android:layout_width="match_parent" android:layout_height="match_parent">
+            <TextView android:text="ALL TUNNEL" android:textSize="24sp" android:textStyle="bold" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <TextView android:id="@+id/tvStatus" android:text="Status: Disconnected" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+            <EditText android:id="@+id/etHost" android:hint="Host / Server" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <EditText android:id="@+id/etPort" android:hint="Port" android:text="443" android:inputType="number" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+            <Button android:id="@+id/btnConnect" android:text="CONNECT" android:layout_width="match_parent" android:layout_height="60dp"/>
+            <TextView android:id="@+id/tvLog" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+          </LinearLayout>
+          EOF
+          cat > app/src/main/java/com/azis/alltunnel/MainActivity.kt <<'EOF'
+          package com.azis.alltunnel
+          import android.content.Intent
+          import android.net.VpnService
+          import android.os.Bundle
+          import android.widget.*
+          import androidx.appcompat.app.AppCompatActivity
+          class MainActivity : AppCompatActivity() {
+            override fun onCreate(savedInstanceState: Bundle?) {
+              super.onCreate(savedInstanceState)
+              setContentView(R.layout.activity_main)
+              val btn = findViewById<Button>(R.id.btnConnect)
+              val log = findViewById<TextView>(R.id.tvLog)
+              btn.setOnClickListener {
+                val i = VpnService.prepare(this)
+                if (i != null) startActivityForResult(i, 0) else {
+                  startService(Intent(this, TunnelService::class.java))
+                  log.text = "Connected - VPN Started"
+                  btn.text = "DISCONNECT"
+                }
+              }
+            }
+          }
+          EOF
+          cat > app/src/main/java/com/azis/alltunnel/TunnelService.kt <<'EOF'
+          package com.azis.alltunnel
+          import android.content.Intent
+          import android.net.VpnService
+          class TunnelService : VpnService() {
+            override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+              val b = Builder(); b.setSession("ALL TUNNEL"); b.addAddress("10.0.0.2",32); b.addRoute("0.0.0.0",0); b.addDnsServer("8.8.8.8"); b.establish()
+              return START_STICKY
+            }
+          }
+          EOF
+          gradle wrapper --gradle-version 8.7
+      - name: Build APK
+        run: ./gradlew assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ALL-TUNNEL-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
