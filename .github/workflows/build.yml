@@ -44,7 +44,7 @@ jobs:
               minSdk 24
               targetSdk 34
               versionCode 1
-              versionName "2.0"
+              versionName "2.2"
             }
             compileOptions {
               sourceCompatibility JavaVersion.VERSION_17
@@ -127,9 +127,106 @@ jobs:
                 android:textColor="#991B1B"
                 android:background="#FEE2E2"
                 android:padding="10dp"
-                android:layout_marginBottom="12dp"
+                android:layout_marginBottom="10dp"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
+
+              <LinearLayout
+                android:orientation="vertical"
+                android:background="#FFFFFF"
+                android:padding="12dp"
+                android:layout_marginBottom="12dp"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+                <LinearLayout
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <TextView
+                    android:id="@+id/tvPingBadge"
+                    android:text="Ping: OFF"
+                    android:textStyle="bold"
+                    android:textSize="14sp"
+                    android:textColor="#374151"
+                    android:background="#E5E7EB"
+                    android:paddingLeft="10dp"
+                    android:paddingRight="10dp"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+                  <TextView
+                    android:text=""
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"/>
+                  <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/swAutoPing"
+                    android:text="Auto Ping"
+                    android:textStyle="bold"
+                    android:textColor="#111827"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <TextView
+                  android:id="@+id/tvPingStats"
+                  android:text="Avg: - | Min/Max: - | Loss: 0% (0/0)"
+                  android:textSize="11sp"
+                  android:typeface="monospace"
+                  android:textColor="#4B5563"
+                  android:layout_marginTop="6dp"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"/>
+
+                <LinearLayout
+                  android:orientation="horizontal"
+                  android:layout_marginTop="6dp"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <Spinner
+                    android:id="@+id/spPingMode"
+                    android:layout_weight="1.3"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"/>
+                  <Spinner
+                    android:id="@+id/spPingInterval"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"/>
+                </LinearLayout>
+
+                <EditText
+                  android:id="@+id/etPingTarget"
+                  android:hint="Target (contoh: http://connectivitycheck.gstatic.com/generate_204)"
+                  android:text="http://connectivitycheck.gstatic.com/generate_204"
+                  android:textSize="12sp"
+                  android:inputType="textUri|textNoSuggestions"
+                  android:singleLine="true"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"/>
+
+                <LinearLayout
+                  android:orientation="horizontal"
+                  android:gravity="center_vertical"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content">
+                  <CheckBox
+                    android:id="@+id/cbPingLog"
+                    android:text="Tulis hasil ping ke log"
+                    android:textSize="12sp"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"/>
+                  <Button
+                    android:id="@+id/btnPingReset"
+                    android:text="Reset"
+                    android:textSize="12sp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"/>
+                </LinearLayout>
+              </LinearLayout>
 
               <LinearLayout
                 android:orientation="vertical"
@@ -252,6 +349,7 @@ jobs:
                   <EditText
                     android:id="@+id/etSshUser"
                     android:hint="Username SSH"
+                    android:inputType="textNoSuggestions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"/>
                   <EditText
@@ -378,17 +476,32 @@ jobs:
                   <EditText
                     android:id="@+id/etDnsNs"
                     android:hint="Nameserver Domain (NS)"
+                    android:inputType="textNoSuggestions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"/>
                   <EditText
                     android:id="@+id/etDnsPubKey"
                     android:hint="Public Key DNSTT"
+                    android:inputType="textNoSuggestions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"/>
                   <EditText
                     android:id="@+id/etDnsResolver"
                     android:hint="Resolver UDP (contoh: 1.1.1.1:53)"
                     android:text="1.1.1.1:53"
+                    android:inputType="textNoSuggestions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <EditText
+                    android:id="@+id/etDnsUser"
+                    android:hint="Username SlowDNS / SSH"
+                    android:inputType="textNoSuggestions"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"/>
+                  <EditText
+                    android:id="@+id/etDnsPass"
+                    android:hint="Kata Sandi SlowDNS / SSH"
+                    android:inputType="textPassword"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"/>
                 </LinearLayout>
@@ -406,6 +519,7 @@ jobs:
                   <EditText
                     android:id="@+id/etProxyUser"
                     android:hint="Username Proxy (opsional)"
+                    android:inputType="textNoSuggestions"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"/>
                   <EditText
@@ -537,6 +651,8 @@ jobs:
             val dnsNs: String = "",
             val dnsPubKey: String = "",
             val dnsResolver: String = "1.1.1.1:53",
+            val dnsUser: String = "",
+            val dnsPass: String = "",
             val proxyType: String = "SOCKS5",
             val proxyUser: String = "",
             val proxyPass: String = ""
@@ -566,6 +682,8 @@ jobs:
                 put("dnsNs", dnsNs)
                 put("dnsPubKey", dnsPubKey)
                 put("dnsResolver", dnsResolver)
+                put("dnsUser", dnsUser)
+                put("dnsPass", dnsPass)
                 put("proxyType", proxyType)
                 put("proxyUser", proxyUser)
                 put("proxyPass", proxyPass)
@@ -601,10 +719,230 @@ jobs:
                   dnsNs = o.optString("dnsNs"),
                   dnsPubKey = o.optString("dnsPubKey"),
                   dnsResolver = o.optString("dnsResolver", "1.1.1.1:53"),
+                  dnsUser = o.optString("dnsUser"),
+                  dnsPass = o.optString("dnsPass"),
                   proxyType = o.optString("proxyType", "SOCKS5"),
                   proxyUser = o.optString("proxyUser"),
                   proxyPass = o.optString("proxyPass")
                 )
+              }
+            }
+          }
+          EOF
+          cat > app/src/main/java/com/azis/alltunnel/AutoPingManager.kt <<'EOF'
+          package com.azis.alltunnel
+
+          import android.os.SystemClock
+          import java.net.HttpURLConnection
+          import java.net.InetSocketAddress
+          import java.net.Socket
+          import java.net.URL
+          import java.util.concurrent.Executors
+          import java.util.concurrent.ScheduledExecutorService
+          import java.util.concurrent.ScheduledFuture
+          import java.util.concurrent.TimeUnit
+          import java.util.concurrent.atomic.AtomicInteger
+
+          data class PingTarget(
+            val isHttp: Boolean,
+            val target: String
+          )
+
+          data class PingResult(
+            val ok: Boolean,
+            val latencyMs: Long,
+            val target: String,
+            val error: String?,
+            val avgMs: Long,
+            val minMs: Long,
+            val maxMs: Long,
+            val sent: Int,
+            val failed: Int,
+            val lossPct: Int,
+            val skipped: Boolean = false
+          )
+
+          class AutoPingManager {
+            private var scheduler: ScheduledExecutorService? = null
+            private var future: ScheduledFuture<*>? = null
+            private val generation = AtomicInteger(0)
+
+            @Volatile
+            var activeTarget: PingTarget = PingTarget(true, DEFAULT_HTTP_TARGET)
+
+            private var sent = 0
+            private var failed = 0
+            private var okCount = 0
+            private var sumMs = 0L
+            private var minMs = Long.MAX_VALUE
+            private var maxMs = 0L
+
+            @Synchronized
+            fun resetStats() {
+              sent = 0
+              failed = 0
+              okCount = 0
+              sumMs = 0L
+              minMs = Long.MAX_VALUE
+              maxMs = 0L
+            }
+
+            fun start(intervalSec: Long, onResult: (PingResult) -> Unit) {
+              stop()
+              val gen = generation.incrementAndGet()
+              val exec = scheduler?.takeIf { !it.isShutdown }
+                ?: Executors.newSingleThreadScheduledExecutor().also { scheduler = it }
+              future = exec.scheduleWithFixedDelay(
+                {
+                  if (gen != generation.get()) return@scheduleWithFixedDelay
+                  val target = activeTarget
+                  val res = executeOnce(target)
+                  if (gen != generation.get()) return@scheduleWithFixedDelay
+                  onResult(res)
+                },
+                0L,
+                intervalSec.coerceAtLeast(1L),
+                TimeUnit.SECONDS
+              )
+            }
+
+            fun stop() {
+              generation.incrementAndGet()
+              future?.cancel(true)
+              future = null
+            }
+
+            fun shutdown() {
+              stop()
+              scheduler?.shutdownNow()
+              scheduler = null
+            }
+
+            private fun executeOnce(pt: PingTarget): PingResult {
+              val rawTarget = pt.target.trim()
+              if (rawTarget.isEmpty()) {
+                return snapshot(ok = false, latencyMs = 0L, target = "", error = "Target belum diisi", skipped = true)
+              }
+
+              val outcome: Triple<Boolean, Long, String?> = if (pt.isHttp) {
+                pingHttp(rawTarget)
+              } else {
+                pingTcp(rawTarget)
+              }
+
+              val (ok, latencyMs, err) = outcome
+              return synchronized(this) {
+                sent++
+                if (ok) {
+                  okCount++
+                  sumMs += latencyMs
+                  if (latencyMs < minMs) minMs = latencyMs
+                  if (latencyMs > maxMs) maxMs = latencyMs
+                } else {
+                  failed++
+                }
+                buildSnapshot(ok, latencyMs, rawTarget, err, false)
+              }
+            }
+
+            @Synchronized
+            private fun snapshot(
+              ok: Boolean,
+              latencyMs: Long,
+              target: String,
+              error: String?,
+              skipped: Boolean
+            ): PingResult = buildSnapshot(ok, latencyMs, target, error, skipped)
+
+            private fun buildSnapshot(
+              ok: Boolean,
+              latencyMs: Long,
+              target: String,
+              error: String?,
+              skipped: Boolean
+            ): PingResult {
+              val avg = if (okCount > 0) sumMs / okCount else 0L
+              val minVal = if (okCount > 0) minMs else 0L
+              val maxVal = if (okCount > 0) maxMs else 0L
+              val loss = if (sent > 0) (failed * 100) / sent else 0
+              return PingResult(ok, latencyMs, target, error, avg, minVal, maxVal, sent, failed, loss, skipped)
+            }
+
+            private fun pingTcp(raw: String): Triple<Boolean, Long, String?> {
+              val hp = parseHostPort(raw, 443) ?: return Triple(false, 0L, "Format host:port tidak valid")
+              var socket: Socket? = null
+              return try {
+                val start = SystemClock.elapsedRealtime()
+                socket = Socket()
+                socket.connect(InetSocketAddress(hp.first, hp.second), TIMEOUT_MS)
+                val ms = (SystemClock.elapsedRealtime() - start).coerceAtLeast(0L)
+                Triple(true, ms, null)
+              } catch (e: Exception) {
+                Triple(false, 0L, e.javaClass.simpleName)
+              } finally {
+                try { socket?.close() } catch (_: Exception) {}
+              }
+            }
+
+            private fun pingHttp(raw: String): Triple<Boolean, Long, String?> {
+              val urlStr = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) {
+                raw
+              } else {
+                "http://$raw"
+              }
+              var conn: HttpURLConnection? = null
+              return try {
+                val start = SystemClock.elapsedRealtime()
+                conn = (URL(urlStr).openConnection() as? HttpURLConnection)
+                  ?: return Triple(false, 0L, "URL bukan HTTP/HTTPS")
+                conn.requestMethod = "GET"
+                conn.connectTimeout = TIMEOUT_MS
+                conn.readTimeout = TIMEOUT_MS
+                conn.instanceFollowRedirects = false
+                conn.useCaches = false
+                conn.setRequestProperty("Connection", "close")
+                val code = conn.responseCode
+                val ms = (SystemClock.elapsedRealtime() - start).coerceAtLeast(0L)
+                if (code in 200..399) {
+                  Triple(true, ms, null)
+                } else {
+                  Triple(false, ms, "HTTP $code")
+                }
+              } catch (e: Exception) {
+                Triple(false, 0L, e.javaClass.simpleName)
+              } finally {
+                try { conn?.disconnect() } catch (_: Exception) {}
+              }
+            }
+
+            companion object {
+              const val DEFAULT_HTTP_TARGET = "http://connectivitycheck.gstatic.com/generate_204"
+              const val DEFAULT_TCP_TARGET = "1.1.1.1:443"
+              private const val TIMEOUT_MS = 3000
+
+              fun parseHostPort(raw: String, defaultPort: Int = 443): Pair<String, Int>? {
+                var s = raw.trim()
+                if (s.isEmpty()) return null
+                val schemeIdx = s.indexOf("://")
+                if (schemeIdx >= 0) s = s.substring(schemeIdx + 3)
+                s = s.substringBefore('/').substringBefore('?').substringBefore('#').trim()
+                if (s.isEmpty()) return null
+                if (s.startsWith("[")) {
+                  val end = s.indexOf(']')
+                  if (end <= 1) return null
+                  val host = s.substring(1, end)
+                  val rest = s.substring(end + 1)
+                  val port = if (rest.startsWith(":")) rest.substring(1).toIntOrNull() ?: defaultPort else defaultPort
+                  return if (port in 1..65535) host to port else null
+                }
+                val colonIdx = s.lastIndexOf(':')
+                if (colonIdx > 0 && s.indexOf(':') == colonIdx) {
+                  val host = s.substring(0, colonIdx).trim()
+                  val port = s.substring(colonIdx + 1).trim().toIntOrNull() ?: defaultPort
+                  if (host.isEmpty() || port !in 1..65535) return null
+                  return host to port
+                }
+                return s to defaultPort
               }
             }
           }
@@ -909,7 +1247,15 @@ jobs:
                 return ok
               }
               if (cfg.protocol == TunnelProtocol.SLOWDNS) {
-                log("SlowDNS menggunakan UDP ke resolver ${cfg.dnsResolver} (NS: ${cfg.dnsNs}).")
+                val userLabel = if (cfg.dnsUser.isBlank()) "-" else cfg.dnsUser
+                log("SlowDNS menggunakan UDP ke resolver ${cfg.dnsResolver} (NS: ${cfg.dnsNs}, User: $userLabel).")
+                if (cfg.dnsUser.isBlank() || cfg.dnsPass.isBlank()) {
+                  log("Username atau kata sandi SlowDNS belum diisi.")
+                  return false
+                }
+                if (cfg.dnsPubKey.isBlank()) {
+                  log("Peringatan: Public Key DNSTT masih kosong.")
+                }
                 return cfg.dnsNs.isNotBlank() && cfg.dnsResolver.isNotBlank()
               }
               if (cfg.protocol == TunnelProtocol.WIREGUARD) {
@@ -1128,6 +1474,8 @@ jobs:
           import android.net.VpnService
           import android.os.Build
           import android.os.Bundle
+          import android.text.Editable
+          import android.text.TextWatcher
           import android.view.View
           import android.widget.AdapterView
           import android.widget.ArrayAdapter
@@ -1141,6 +1489,7 @@ jobs:
           import androidx.activity.result.contract.ActivityResultContracts
           import androidx.appcompat.app.AlertDialog
           import androidx.appcompat.app.AppCompatActivity
+          import androidx.appcompat.widget.SwitchCompat
           import androidx.core.content.ContextCompat
           import java.text.SimpleDateFormat
           import java.util.Date
@@ -1150,6 +1499,16 @@ jobs:
             private lateinit var tvStatus: TextView
             private lateinit var tvLog: TextView
             private lateinit var etUri: EditText
+
+            private lateinit var tvPingBadge: TextView
+            private lateinit var tvPingStats: TextView
+            private lateinit var swAutoPing: SwitchCompat
+            private lateinit var spPingMode: Spinner
+            private lateinit var spPingInterval: Spinner
+            private lateinit var etPingTarget: EditText
+            private lateinit var cbPingLog: CheckBox
+            private lateinit var btnPingReset: Button
+
             private lateinit var spProtocol: Spinner
             private lateinit var etProfileName: EditText
             private lateinit var layoutCommonServer: LinearLayout
@@ -1187,6 +1546,8 @@ jobs:
             private lateinit var etDnsNs: EditText
             private lateinit var etDnsPubKey: EditText
             private lateinit var etDnsResolver: EditText
+            private lateinit var etDnsUser: EditText
+            private lateinit var etDnsPass: EditText
 
             private lateinit var layoutProxy: LinearLayout
             private lateinit var spProxyType: Spinner
@@ -1195,6 +1556,15 @@ jobs:
 
             private lateinit var btnConnect: Button
             private var pendingConfig: TunnelConfig? = null
+
+            private val autoPingManager = AutoPingManager()
+            private var isPingUiReady = false
+            private var lastPingMode = MODE_HTTP_204
+            private val pingIntervalValues = longArrayOf(1L, 3L, 5L, 10L)
+            private val ovpnRemoteRegex = Regex(
+              "^remote\\s+(\\S+)(?:\\s+(\\d+))?",
+              setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE)
+            )
 
             private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
 
@@ -1230,6 +1600,17 @@ jobs:
               }
             }
 
+            private val targetWatcher = object : TextWatcher {
+              override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+              override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+              override fun afterTextChanged(s: Editable?) {
+                if (isPingUiReady) {
+                  syncAutoPingTarget()
+                  saveAutoPingPrefs()
+                }
+              }
+            }
+
             override fun onCreate(savedInstanceState: Bundle?) {
               super.onCreate(savedInstanceState)
               setContentView(R.layout.activity_main)
@@ -1237,6 +1618,7 @@ jobs:
               setupSpinners()
               setupButtons()
               restoreLastProtocol()
+              setupAutoPing()
               if (Build.VERSION.SDK_INT >= 33 &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
               ) {
@@ -1251,6 +1633,9 @@ jobs:
                 addAction(TunnelService.ACTION_STATUS)
               }
               ContextCompat.registerReceiver(this, statusReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+              if (isPingUiReady && swAutoPing.isChecked) {
+                startAutoPing()
+              }
             }
 
             override fun onResume() {
@@ -1261,14 +1646,30 @@ jobs:
             }
 
             override fun onStop() {
+              autoPingManager.stop()
               try { unregisterReceiver(statusReceiver) } catch (_: Exception) {}
               super.onStop()
+            }
+
+            override fun onDestroy() {
+              autoPingManager.shutdown()
+              super.onDestroy()
             }
 
             private fun bindViews() {
               tvStatus = findViewById(R.id.tvStatus)
               tvLog = findViewById(R.id.tvLog)
               etUri = findViewById(R.id.etUri)
+
+              tvPingBadge = findViewById(R.id.tvPingBadge)
+              tvPingStats = findViewById(R.id.tvPingStats)
+              swAutoPing = findViewById(R.id.swAutoPing)
+              spPingMode = findViewById(R.id.spPingMode)
+              spPingInterval = findViewById(R.id.spPingInterval)
+              etPingTarget = findViewById(R.id.etPingTarget)
+              cbPingLog = findViewById(R.id.cbPingLog)
+              btnPingReset = findViewById(R.id.btnPingReset)
+
               spProtocol = findViewById(R.id.spProtocol)
               etProfileName = findViewById(R.id.etProfileName)
               layoutCommonServer = findViewById(R.id.layoutCommonServer)
@@ -1306,6 +1707,8 @@ jobs:
               etDnsNs = findViewById(R.id.etDnsNs)
               etDnsPubKey = findViewById(R.id.etDnsPubKey)
               etDnsResolver = findViewById(R.id.etDnsResolver)
+              etDnsUser = findViewById(R.id.etDnsUser)
+              etDnsPass = findViewById(R.id.etDnsPass)
 
               layoutProxy = findViewById(R.id.layoutProxy)
               spProxyType = findViewById(R.id.spProxyType)
@@ -1327,13 +1730,196 @@ jobs:
                 "2022-blake3-aes-256-gcm"
               ))
               spProxyType.adapter = makeAdapter(arrayOf("SOCKS5", "HTTP"))
+              spPingMode.adapter = makeAdapter(arrayOf("TCP Server Aktif", "TCP Target", "HTTP 204"))
+              spPingInterval.adapter = makeAdapter(arrayOf("1 detik", "3 detik", "5 detik", "10 detik"))
 
               spProtocol.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                   updateProtocolVisibility(TunnelProtocol.values()[position])
+                  if (isPingUiReady) syncAutoPingTarget()
                 }
                 override fun onNothingSelected(parent: AdapterView<*>?) {}
               }
+            }
+
+            private fun setupAutoPing() {
+              val p = prefs()
+              val savedMode = p.getInt("ping_mode", MODE_HTTP_204).coerceIn(0, 2)
+              val savedIntervalIdx = p.getInt("ping_interval_idx", 1).coerceIn(0, pingIntervalValues.lastIndex)
+              val defaultTarget = if (savedMode == MODE_HTTP_204) AutoPingManager.DEFAULT_HTTP_TARGET else AutoPingManager.DEFAULT_TCP_TARGET
+              val savedTarget = p.getString("ping_target", defaultTarget) ?: defaultTarget
+              val savedLog = p.getBoolean("ping_log", false)
+              val savedEnabled = p.getBoolean("ping_enabled", false)
+
+              lastPingMode = savedMode
+              spPingMode.setSelection(savedMode)
+              spPingInterval.setSelection(savedIntervalIdx)
+              etPingTarget.setText(savedTarget)
+              cbPingLog.isChecked = savedLog
+              swAutoPing.isChecked = savedEnabled
+              updatePingTargetVisibility(savedMode)
+              syncAutoPingTarget()
+              isPingUiReady = true
+
+              etPingTarget.addTextChangedListener(targetWatcher)
+              etHost.addTextChangedListener(targetWatcher)
+              etPort.addTextChangedListener(targetWatcher)
+              etDnsResolver.addTextChangedListener(targetWatcher)
+              etOvpnConfig.addTextChangedListener(targetWatcher)
+
+              spPingMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                  if (position == lastPingMode) return
+                  lastPingMode = position
+                  updatePingTargetVisibility(position)
+                  val currentText = etPingTarget.text.toString().trim()
+                  if (position == MODE_HTTP_204 && !currentText.startsWith("http", true)) {
+                    etPingTarget.setText(AutoPingManager.DEFAULT_HTTP_TARGET)
+                  } else if (position == MODE_TCP_TARGET && (currentText.isEmpty() || currentText.startsWith("http", true))) {
+                    etPingTarget.setText(AutoPingManager.DEFAULT_TCP_TARGET)
+                  }
+                  autoPingManager.resetStats()
+                  syncAutoPingTarget()
+                  saveAutoPingPrefs()
+                  if (swAutoPing.isChecked) startAutoPing()
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+              }
+
+              spPingInterval.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                  saveAutoPingPrefs()
+                  if (swAutoPing.isChecked) startAutoPing()
+                }
+                override fun onNothingSelected(parent: AdapterView<*>?) {}
+              }
+
+              cbPingLog.setOnCheckedChangeListener { _, _ -> saveAutoPingPrefs() }
+
+              btnPingReset.setOnClickListener {
+                autoPingManager.resetStats()
+                tvPingStats.text = "Avg: - | Min/Max: - | Loss: 0% (0/0)"
+                if (!swAutoPing.isChecked) {
+                  setPingBadge("Ping: OFF", 0xFF374151.toInt(), 0xFFE5E7EB.toInt())
+                }
+                appendLog("Statistik ping direset.")
+              }
+
+              swAutoPing.setOnCheckedChangeListener { _, isChecked ->
+                saveAutoPingPrefs()
+                if (isChecked) {
+                  autoPingManager.resetStats()
+                  syncAutoPingTarget()
+                  startAutoPing()
+                  appendLog("Auto Ping real-time diaktifkan (${spPingMode.selectedItem}, ${spPingInterval.selectedItem}).")
+                } else {
+                  autoPingManager.stop()
+                  setPingBadge("Ping: OFF", 0xFF374151.toInt(), 0xFFE5E7EB.toInt())
+                  appendLog("Auto Ping real-time dimatikan.")
+                }
+              }
+            }
+
+            private fun updatePingTargetVisibility(mode: Int) {
+              etPingTarget.visibility = if (mode == MODE_TCP_ACTIVE) View.GONE else View.VISIBLE
+              if (mode == MODE_HTTP_204) {
+                etPingTarget.hint = "Target URL (contoh: http://connectivitycheck.gstatic.com/generate_204)"
+              } else if (mode == MODE_TCP_TARGET) {
+                etPingTarget.hint = "Target host:port (contoh: 1.1.1.1:443)"
+              }
+            }
+
+            private fun syncAutoPingTarget() {
+              val mode = spPingMode.selectedItemPosition
+              val pt = when (mode) {
+                MODE_HTTP_204 -> PingTarget(true, etPingTarget.text.toString().trim())
+                MODE_TCP_TARGET -> PingTarget(false, etPingTarget.text.toString().trim())
+                else -> PingTarget(false, resolveActiveServerTarget())
+              }
+              autoPingManager.activeTarget = pt
+            }
+
+            private fun resolveActiveServerTarget(): String {
+              return when (selectedProtocol()) {
+                TunnelProtocol.SLOWDNS -> etDnsResolver.text.toString().trim().ifBlank { "1.1.1.1:53" }
+                TunnelProtocol.OPENVPN -> {
+                  val match = ovpnRemoteRegex.find(etOvpnConfig.text.toString())
+                  if (match != null) {
+                    val h = match.groupValues[1]
+                    val prt = match.groupValues.getOrNull(2)?.ifBlank { "1194" } ?: "1194"
+                    "$h:$prt"
+                  } else {
+                    ""
+                  }
+                }
+                else -> {
+                  val h = etHost.text.toString().trim()
+                  val prt = etPort.text.toString().trim().toIntOrNull() ?: 443
+                  if (h.isBlank()) "" else "$h:$prt"
+                }
+              }
+            }
+
+            private fun startAutoPing() {
+              val idx = spPingInterval.selectedItemPosition.coerceIn(0, pingIntervalValues.lastIndex)
+              val intervalSec = pingIntervalValues[idx]
+              syncAutoPingTarget()
+              setPingBadge("Ping: ...", 0xFF1E40AF.toInt(), 0xFFDBEAFE.toInt())
+              autoPingManager.start(intervalSec) { res ->
+                runOnUiThread {
+                  if (isDestroyed || isFinishing || !swAutoPing.isChecked) return@runOnUiThread
+                  renderPingResult(res)
+                }
+              }
+            }
+
+            private fun renderPingResult(r: PingResult) {
+              if (r.skipped) {
+                setPingBadge("Ping: N/A", 0xFF92400E.toInt(), 0xFFFEF3C7.toInt())
+                tvPingStats.text = r.error ?: "Target belum diisi"
+                return
+              }
+
+              if (r.ok) {
+                val (fg, bg) = when {
+                  r.latencyMs < 100L -> 0xFF065F46.toInt() to 0xFFD1FAE5.toInt()
+                  r.latencyMs < 300L -> 0xFF92400E.toInt() to 0xFFFEF3C7.toInt()
+                  else -> 0xFF9A3412.toInt() to 0xFFFFEDD5.toInt()
+                }
+                setPingBadge("Ping: ${r.latencyMs} ms", fg, bg)
+              } else {
+                setPingBadge("Ping: TIMEOUT", 0xFF991B1B.toInt(), 0xFFFEE2E2.toInt())
+              }
+
+              val hasOk = r.sent > r.failed
+              val minMax = if (hasOk) "${r.minMs}/${r.maxMs} ms" else "-"
+              val avgTxt = if (hasOk) "${r.avgMs} ms" else "-"
+              val errPart = if (!r.ok && !r.error.isNullOrBlank()) " • ${r.error}" else ""
+              tvPingStats.text = "Avg: $avgTxt | Min/Max: $minMax | Loss: ${r.lossPct}% (${r.failed}/${r.sent})$errPart"
+
+              if (cbPingLog.isChecked) {
+                if (r.ok) {
+                  appendLog("Ping OK ${r.latencyMs} ms (${r.target})")
+                } else {
+                  appendLog("Ping TIMEOUT (${r.target}): ${r.error ?: "gagal"}")
+                }
+              }
+            }
+
+            private fun setPingBadge(text: String, fgColor: Int, bgColor: Int) {
+              tvPingBadge.text = text
+              tvPingBadge.setTextColor(fgColor)
+              tvPingBadge.setBackgroundColor(bgColor)
+            }
+
+            private fun saveAutoPingPrefs() {
+              prefs().edit()
+                .putBoolean("ping_enabled", swAutoPing.isChecked)
+                .putInt("ping_mode", spPingMode.selectedItemPosition)
+                .putInt("ping_interval_idx", spPingInterval.selectedItemPosition)
+                .putString("ping_target", etPingTarget.text.toString().trim())
+                .putBoolean("ping_log", cbPingLog.isChecked)
+                .apply()
             }
 
             private fun makeAdapter(items: Array<String>): ArrayAdapter<String> {
@@ -1448,7 +2034,12 @@ jobs:
             private fun validateConfig(cfg: TunnelConfig): Boolean {
               return when (cfg.protocol) {
                 TunnelProtocol.OPENVPN -> if (cfg.ovpnConfig.isBlank()) { toast("Isi config .ovpn terlebih dahulu."); false } else true
-                TunnelProtocol.SLOWDNS -> if (cfg.dnsNs.isBlank()) { toast("Isi Nameserver NS terlebih dahulu."); false } else true
+                TunnelProtocol.SLOWDNS -> when {
+                  cfg.dnsNs.isBlank() -> { toast("Isi Nameserver NS terlebih dahulu."); false }
+                  cfg.dnsUser.isBlank() -> { toast("Isi Username SlowDNS terlebih dahulu."); false }
+                  cfg.dnsPass.isBlank() -> { toast("Isi Kata Sandi SlowDNS terlebih dahulu."); false }
+                  else -> true
+                }
                 else -> if (cfg.host.isBlank()) { toast("Isi Host / Server terlebih dahulu."); false } else true
               }
             }
@@ -1490,6 +2081,8 @@ jobs:
                 dnsNs = etDnsNs.text.toString().trim(),
                 dnsPubKey = etDnsPubKey.text.toString().trim(),
                 dnsResolver = etDnsResolver.text.toString().trim().ifBlank { "1.1.1.1:53" },
+                dnsUser = etDnsUser.text.toString().trim(),
+                dnsPass = etDnsPass.text.toString(),
                 proxyType = spProxyType.selectedItem?.toString() ?: "SOCKS5",
                 proxyUser = etProxyUser.text.toString().trim(),
                 proxyPass = etProxyPass.text.toString()
@@ -1521,9 +2114,12 @@ jobs:
               etDnsNs.setText(cfg.dnsNs)
               etDnsPubKey.setText(cfg.dnsPubKey)
               etDnsResolver.setText(cfg.dnsResolver)
+              etDnsUser.setText(cfg.dnsUser)
+              etDnsPass.setText(cfg.dnsPass)
               selectSpinnerItem(spProxyType, cfg.proxyType)
               etProxyUser.setText(cfg.proxyUser)
               etProxyPass.setText(cfg.proxyPass)
+              if (isPingUiReady) syncAutoPingTarget()
             }
 
             private fun selectSpinnerItem(sp: Spinner, value: String) {
@@ -1574,6 +2170,12 @@ jobs:
             }
 
             private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+
+            companion object {
+              private const val MODE_TCP_ACTIVE = 0
+              private const val MODE_TCP_TARGET = 1
+              private const val MODE_HTTP_204 = 2
+            }
           }
           EOF
           gradle wrapper --gradle-version 8.7
