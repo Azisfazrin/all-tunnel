@@ -1333,6 +1333,7 @@ jobs:
           import android.net.VpnService
           import android.os.Build
           import android.os.ParcelFileDescriptor
+          import android.util.Log
           import androidx.core.app.NotificationCompat
           import io.nekohasekai.libbox.BoxService
           import io.nekohasekai.libbox.InterfaceUpdateListener
@@ -1343,59 +1344,108 @@ jobs:
           import io.nekohasekai.libbox.SetupOptions
           import io.nekohasekai.libbox.TunOptions
           import io.nekohasekai.libbox.WIFIState
+          import java.io.File
+          import java.io.FileOutputStream
+          import java.text.SimpleDateFormat
+          import java.util.Date
+          import java.util.Locale
 
           class TunnelService : VpnService(), PlatformInterface {
             private var vpnInterface: ParcelFileDescriptor? = null
             private var boxService: BoxService? = null
 
             override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-              when (intent?.action) {
-                ACTION_STOP -> {
-                  emitLog("Menghentikan layanan...")
-                  stopTunnel()
-                  return START_NOT_STICKY
-                }
-                ACTION_START -> {
-                  val raw = intent.getStringExtra(EXTRA_CONFIG_JSON)
-                  if (raw.isNullOrBlank()) {
-                    emitLog("Konfigurasi kosong.")
+              return try {
+                when (intent?.action) {
+                  ACTION_STOP -> {
+                    trace("[STOP] ACTION_STOP diterima")
                     stopTunnel()
-                    return START_NOT_STICKY
+                    START_NOT_STICKY
                   }
-                  val cfg = TunnelConfig.fromJson(raw)
-                  isRunning = true
-                  activeProtocol = cfg.protocol.label
-                  emitStatus(true, "Connecting: ${cfg.protocol.label}")
-                  startForegroundNotif("ALL TUNNEL - ${cfg.protocol.label}")
-                  Thread { handleConnect(cfg) }.start()
-                  return START_NOT_STICKY
+                  ACTION_START -> {
+                    resetTrace()
+                    trace("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) | ABI: ${Build.SUPPORTED_ABIS.joinToString(",")}")
+                    trace("[1] onStartCommand ACTION_START")
+
+                    val raw = intent.getStringExtra(EXTRA_CONFIG_JSON)
+                    if (raw.isNullOrBlank()) {
+                      trace("[ERR] Konfigurasi kosong.")
+                      stopTunnel()
+                      return START_NOT_STICKY
+                    }
+
+                    val cfg = try {
+                      TunnelConfig.fromJson(raw)
+                    } catch (e: Throwable) {
+                      traceError("[ERR] Gagal parse config JSON", e)
+                      stopTunnel()
+                      return START_NOT_STICKY
+                    }
+
+                    trace("[2] Config OK: ${cfg.protocol.name} ${cfg.host}:${cfg.port} tls=${cfg.tls} net=${cfg.network}")
+                    isRunning = true
+                    activeProtocol = cfg.protocol.label
+                    emitStatus(true, "Connecting: ${cfg.protocol.label}")
+
+                    trace("[3] startForegroundNotif mulai...")
+                    try {
+                      startForegroundNotif("ALL TUNNEL - ${cfg.protocol.label}")
+                      trace("[3b] startForegroundNotif OK")
+                    } catch (e: Throwable) {
+                      traceError("[ERR] startForegroundNotif gagal", e)
+                      stopTunnel()
+                      return START_NOT_STICKY
+                    }
+
+                    Thread({
+                      try {
+                        handleConnect(cfg)
+                      } catch (e: Throwable) {
+                        traceError("[ERR] Uncaught di thread handleConnect", e)
+                        stopTunnel()
+                      }
+                    }, "tunnel-connect").start()
+                    START_NOT_STICKY
+                  }
+                  else -> {
+                    trace("[STOP] Intent action kosong/tidak dikenal: ${intent?.action}")
+                    stopTunnel()
+                    START_NOT_STICKY
+                  }
                 }
-                else -> {
-                  stopTunnel()
-                  return START_NOT_STICKY
-                }
+              } catch (e: Throwable) {
+                traceError("[ERR] onStartCommand exception", e)
+                stopTunnel()
+                START_NOT_STICKY
               }
             }
 
             private fun handleConnect(cfg: TunnelConfig) {
-              emitLog("=== Mulai sesi ${cfg.protocol.label} ===")
+              trace("=== Mulai sesi ${cfg.protocol.label} ===")
 
               if (cfg.protocol == TunnelProtocol.SSH ||
                 cfg.protocol == TunnelProtocol.OPENVPN ||
                 cfg.protocol == TunnelProtocol.SLOWDNS
               ) {
-                emitLog("Engine ${cfg.protocol.label} belum dipasang (lanjut di Tahap 3).")
+                trace("Engine ${cfg.protocol.label} belum dipasang (lanjut di Tahap 3).")
                 stopTunnel()
                 return
               }
 
-              NetworkProbe.run(cfg) { emitLog(it) }
+              trace("[4] NetworkProbe mulai...")
+              try {
+                NetworkProbe.run(cfg) { trace(it) }
+                trace("[4b] NetworkProbe selesai")
+              } catch (e: Throwable) {
+                traceError("[WARN] NetworkProbe error", e)
+              }
               if (!isRunning) return
 
               try {
                 if (!libboxReady) {
                   val workDir = getExternalFilesDir(null) ?: filesDir
                   if (!workDir.exists()) workDir.mkdirs()
+                  trace("[5] Libbox.setup mulai (base=${filesDir.path}, work=${workDir.path}, temp=${cacheDir.path})")
                   val setup = SetupOptions().apply {
                     basePath = filesDir.path
                     workingPath = workDir.path
@@ -1403,21 +1453,31 @@ jobs:
                   }
                   Libbox.setup(setup)
                   libboxReady = true
+                  trace("[5b] Libbox.setup OK")
+                } else {
+                  trace("[5] Libbox sudah siap (skip setup)")
                 }
 
                 val configJson = CoreConfigBuilder.buildSingBoxConfig(cfg)
-                emitLog("Menjalankan libbox TUN...")
+                trace("[6] buildSingBoxConfig OK (${configJson.length} char)")
+
+                trace("[7] Libbox.newService mulai...")
                 val service = Libbox.newService(configJson, this)
+                trace("[7b] Libbox.newService OK")
+
+                trace("[8] service.start mulai...")
                 service.start()
+                trace("[8b] service.start OK")
+
                 if (!isRunning) {
                   try { service.close() } catch (_: Throwable) {}
                   return
                 }
                 boxService = service
                 emitStatus(true, "Connected: ${cfg.protocol.label}")
-                emitLog("TUN aktif via libbox.")
+                trace("TUN aktif via libbox.")
               } catch (e: Throwable) {
-                emitLog("Gagal start libbox: ${e.message ?: e.javaClass.simpleName}")
+                traceError("[ERR] Gagal start libbox", e)
                 stopTunnel()
               }
             }
@@ -1425,11 +1485,19 @@ jobs:
             override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
 
             override fun autoDetectInterfaceControl(fd: Int) {
-              protect(fd)
+              try {
+                protect(fd)
+              } catch (e: Throwable) {
+                traceError("[WARN] protect($fd) gagal", e)
+              }
             }
 
             override fun openTun(options: TunOptions): Int {
-              val mtu = options.getMTU()
+              trace("[TUN] openTun dipanggil")
+              val mtu = try { options.getMTU() } catch (_: Throwable) { 1500 }
+              val autoRoute = try { options.getAutoRoute() } catch (_: Throwable) { true }
+              trace("[TUN] mtu=$mtu autoRoute=$autoRoute")
+
               val builder = Builder()
                 .setSession("ALL TUNNEL")
                 .setMtu(if (mtu > 0) mtu else 1500)
@@ -1444,12 +1512,14 @@ jobs:
                     hasAddress = true
                   }
                 }
-              } catch (_: Throwable) {}
+              } catch (e: Throwable) {
+                traceError("[WARN] getInet4Address gagal", e)
+              }
               if (!hasAddress) {
                 builder.addAddress("172.19.0.1", 30)
               }
 
-              if (options.getAutoRoute()) {
+              if (autoRoute) {
                 builder.addRoute("0.0.0.0", 0)
               }
 
@@ -1468,8 +1538,10 @@ jobs:
                 builder.addDisallowedApplication(packageName)
               } catch (_: Throwable) {}
 
+              trace("[TUN] builder.establish() mulai...")
               val pfd = builder.establish() ?: throw IllegalStateException("Gagal membuat interface TUN")
               vpnInterface = pfd
+              trace("[TUN] builder.establish() OK fd=${pfd.fd}")
               return pfd.fd
             }
 
@@ -1502,7 +1574,9 @@ jobs:
 
             override fun usePlatformDefaultInterfaceMonitor(): Boolean = true
 
-            override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener?) {}
+            override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener?) {
+              trace("[IF] startDefaultInterfaceMonitor dipanggil")
+            }
 
             override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener?) {}
 
@@ -1529,9 +1603,7 @@ jobs:
 
             override fun writeLog(message: String?) {
               if (!message.isNullOrBlank()) {
-                try {
-                  emitLog("[libbox] ${message.trim()}")
-                } catch (_: Throwable) {}
+                trace("[libbox] ${message.trim()}")
               }
             }
 
@@ -1568,7 +1640,7 @@ jobs:
               val pfd = vpnInterface
               vpnInterface = null
               emitStatus(false, "Disconnected")
-              Thread {
+              Thread({
                 try {
                   try { service?.close() } catch (_: Throwable) {}
                   try { pfd?.close() } catch (_: Throwable) {}
@@ -1576,7 +1648,51 @@ jobs:
                   try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Throwable) {}
                   try { stopSelf() } catch (_: Throwable) {}
                 }
-              }.start()
+              }, "tunnel-stop").start()
+            }
+
+            private fun resetTrace() {
+              try {
+                synchronized(traceLock) {
+                  val f = File(filesDir, TRACE_FILE)
+                  FileOutputStream(f, false).use { out ->
+                    out.fd.sync()
+                  }
+                }
+              } catch (_: Throwable) {}
+            }
+
+            private fun trace(message: String) {
+              val line = "[${traceTime()}] $message"
+              try { Log.d("TunnelService", line) } catch (_: Throwable) {}
+              try {
+                synchronized(traceLock) {
+                  val f = File(filesDir, TRACE_FILE)
+                  if (f.exists() && f.length() > 32768L) {
+                    val tail = f.readText(Charsets.UTF_8).takeLast(16000)
+                    f.writeText(tail, Charsets.UTF_8)
+                  }
+                  FileOutputStream(f, true).use { out ->
+                    out.write((line + "\n").toByteArray(Charsets.UTF_8))
+                    out.flush()
+                    out.fd.sync()
+                  }
+                }
+              } catch (_: Throwable) {}
+              try { emitLog(message) } catch (_: Throwable) {}
+            }
+
+            private fun traceError(prefix: String, e: Throwable) {
+              val stack = try { Log.getStackTraceString(e).take(1800) } catch (_: Throwable) { e.message ?: e.javaClass.simpleName }
+              trace("$prefix: ${e.javaClass.simpleName}: ${e.message}\n$stack")
+            }
+
+            private fun traceTime(): String {
+              return try {
+                SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
+              } catch (_: Throwable) {
+                "--:--:--"
+              }
             }
 
             private fun emitLog(message: String) {
@@ -1593,21 +1709,22 @@ jobs:
             }
 
             override fun onRevoke() {
-              emitLog("Izin VPN dicabut sistem.")
+              trace("Izin VPN dicabut sistem.")
               stopTunnel()
               super.onRevoke()
             }
 
             override fun onDestroy() {
+              trace("[DESTROY] TunnelService onDestroy")
               val service = boxService
               boxService = null
               val pfd = vpnInterface
               vpnInterface = null
               isRunning = false
-              Thread {
+              Thread({
                 try { service?.close() } catch (_: Throwable) {}
                 try { pfd?.close() } catch (_: Throwable) {}
-              }.start()
+              }, "tunnel-destroy").start()
               super.onDestroy()
             }
 
@@ -1619,8 +1736,11 @@ jobs:
               const val EXTRA_CONFIG_JSON = "config_json"
               const val EXTRA_TEXT = "text"
               const val EXTRA_RUNNING = "running"
+              const val TRACE_FILE = "last_trace.log"
+              const val CRASH_FILE = "last_crash.txt"
               private const val CHANNEL_ID = "all_tunnel_vpn"
               private const val NOTIF_ID = 1001
+              private val traceLock = Any()
               @Volatile private var libboxReady: Boolean = false
               @Volatile var isRunning: Boolean = false
               @Volatile var activeProtocol: String = ""
@@ -1658,6 +1778,9 @@ jobs:
           import androidx.appcompat.app.AppCompatActivity
           import androidx.appcompat.widget.SwitchCompat
           import androidx.core.content.ContextCompat
+          import android.util.Log
+          import java.io.File
+          import java.io.FileOutputStream
           import java.text.SimpleDateFormat
           import java.util.Date
           import java.util.Locale
@@ -1779,6 +1902,7 @@ jobs:
             }
 
             override fun onCreate(savedInstanceState: Bundle?) {
+              installCrashHandler()
               super.onCreate(savedInstanceState)
               setContentView(R.layout.activity_main)
               bindViews()
@@ -1786,6 +1910,7 @@ jobs:
               setupButtons()
               restoreLastProtocol()
               setupAutoPing()
+              loadLastDiagnostics()
               if (Build.VERSION.SDK_INT >= 33 &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
               ) {
@@ -2178,22 +2303,30 @@ jobs:
 
               findViewById<Button>(R.id.btnClearLog).setOnClickListener {
                 tvLog.text = ""
+                try { File(filesDir, TunnelService.CRASH_FILE).delete() } catch (_: Throwable) {}
+                try { File(filesDir, TunnelService.TRACE_FILE).delete() } catch (_: Throwable) {}
               }
 
               btnConnect.setOnClickListener {
-                if (TunnelService.isRunning) {
-                  startService(Intent(this, TunnelService::class.java).setAction(TunnelService.ACTION_STOP))
-                  return@setOnClickListener
-                }
-                val cfg = readConfigFromForm()
-                if (!validateConfig(cfg)) return@setOnClickListener
-                saveProfile(cfg)
-                pendingConfig = cfg
-                val prepare = VpnService.prepare(this)
-                if (prepare != null) {
-                  vpnPermLauncher.launch(prepare)
-                } else {
-                  startTunnelService(cfg)
+                try {
+                  if (TunnelService.isRunning) {
+                    startService(Intent(this, TunnelService::class.java).setAction(TunnelService.ACTION_STOP))
+                    return@setOnClickListener
+                  }
+                  val cfg = readConfigFromForm()
+                  if (!validateConfig(cfg)) return@setOnClickListener
+                  saveProfile(cfg)
+                  pendingConfig = cfg
+                  appendLog("[UI] Meminta izin/start VPN (${cfg.protocol.label})...")
+                  val prepare = VpnService.prepare(this)
+                  if (prepare != null) {
+                    vpnPermLauncher.launch(prepare)
+                  } else {
+                    startTunnelService(cfg)
+                  }
+                } catch (e: Throwable) {
+                  val stack = Log.getStackTraceString(e).take(1200)
+                  appendLog("[UI ERR] ${e.javaClass.simpleName}: ${e.message}\n$stack")
                 }
               }
             }
@@ -2212,11 +2345,57 @@ jobs:
             }
 
             private fun startTunnelService(cfg: TunnelConfig) {
-              val intent = Intent(this, TunnelService::class.java).apply {
-                action = TunnelService.ACTION_START
-                putExtra(TunnelService.EXTRA_CONFIG_JSON, cfg.toJson())
+              try {
+                val intent = Intent(this, TunnelService::class.java).apply {
+                  action = TunnelService.ACTION_START
+                  putExtra(TunnelService.EXTRA_CONFIG_JSON, cfg.toJson())
+                }
+                ContextCompat.startForegroundService(this, intent)
+              } catch (e: Throwable) {
+                val stack = Log.getStackTraceString(e).take(1200)
+                appendLog("[START ERR] ${e.javaClass.simpleName}: ${e.message}\n$stack")
               }
-              ContextCompat.startForegroundService(this, intent)
+            }
+
+            private fun installCrashHandler() {
+              if (crashHandlerInstalled) return
+              crashHandlerInstalled = true
+              val prev = Thread.getDefaultUncaughtExceptionHandler()
+              Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                try {
+                  val f = File(filesDir, TunnelService.CRASH_FILE)
+                  val text = "Thread: ${thread.name}\n" +
+                    "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
+                    Log.getStackTraceString(throwable)
+                  FileOutputStream(f, false).use { out ->
+                    out.write(text.toByteArray(Charsets.UTF_8))
+                    out.flush()
+                    out.fd.sync()
+                  }
+                } catch (_: Throwable) {}
+                prev?.uncaughtException(thread, throwable)
+              }
+            }
+
+            private fun loadLastDiagnostics() {
+              val sb = StringBuilder()
+              try {
+                val crashFile = File(filesDir, TunnelService.CRASH_FILE)
+                if (crashFile.exists() && crashFile.length() > 0L) {
+                  sb.append("=== CRASH TERAKHIR (JAVA/KOTLIN) ===\n")
+                  sb.append(crashFile.readText(Charsets.UTF_8).take(2500)).append("\n")
+                }
+              } catch (_: Throwable) {}
+              try {
+                val traceFile = File(filesDir, TunnelService.TRACE_FILE)
+                if (traceFile.exists() && traceFile.length() > 0L) {
+                  sb.append("=== TRACE SESI TERAKHIR ===\n")
+                  sb.append(traceFile.readText(Charsets.UTF_8).takeLast(3000)).append("\n")
+                }
+              } catch (_: Throwable) {}
+              if (sb.isNotEmpty()) {
+                tvLog.text = sb.toString().trim()
+              }
             }
 
             private fun selectedProtocol(): TunnelProtocol {
@@ -2340,6 +2519,7 @@ jobs:
 
             companion object {
               private const val MODE_TCP_ACTIVE = 0
+              @Volatile private var crashHandlerInstalled = false
               private const val MODE_TCP_TARGET = 1
               private const val MODE_HTTP_204 = 2
             }
