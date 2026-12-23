@@ -1202,7 +1202,7 @@ jobs:
 
             private fun applyTlsAndTransport(outbound: JSONObject, cfg: TunnelConfig) {
               if (cfg.tls || cfg.protocol == TunnelProtocol.TROJAN) {
-                val tlsObj = JSONObject().put("enabled", true)
+                val tlsObj = JSONObject().put("enabled", true).put("insecure", true)
                 val serverName = cfg.sni.ifBlank { cfg.host }
                 if (serverName.isNotBlank()) tlsObj.put("server_name", serverName)
                 outbound.put("tls", tlsObj)
