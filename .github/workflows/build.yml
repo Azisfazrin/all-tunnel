@@ -2528,6 +2528,189 @@ jobs:
           gradle wrapper --gradle-version 8.7
       - name: Build APK
         run: ./gradlew assembleDebug
+      - name: Patch openTun diagnostic
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, sys
+
+          p = Path("app/src/main/java/com/azis/alltunnel/TunnelService.kt")
+          if not p.exists():
+              print("File tidak ditemukan. Lokasi TunnelService.kt:")
+              for f in Path(".").rglob("TunnelService.kt"):
+                  print(" -", f)
+              sys.exit(1)
+
+          src = p.read_text(encoding="utf-8")
+          m = re.search(r'override\s+fun\s+openTun\s*\(\s*(\w+)\s*:\s*TunOptions(\??)\s*\)\s*:\s*Int\s*\{', src)
+          if not m:
+              print("openTun tidak ditemukan di", p)
+              sys.exit(1)
+
+          opt_name = m.group(1)
+          is_null = (m.group(2) == '?')
+          brace_start = m.end() - 1
+          depth = 0
+          i = brace_start
+          n = len(src)
+          in_str = False
+          in_line_comment = False
+          in_block_comment = False
+          brace_end = None
+
+          while i < n:
+              ch = src[i]
+              nxt = src[i + 1] if i + 1 < n else ''
+              if in_line_comment:
+                  if ch == '\n':
+                      in_line_comment = False
+              elif in_block_comment:
+                  if ch == '*' and nxt == '/':
+                      in_block_comment = False
+                      i += 1
+              elif in_str:
+                  if ch == '\\':
+                      i += 1
+                  elif ch == '"':
+                      in_str = False
+              else:
+                  if ch == '/' and nxt == '/':
+                      in_line_comment = True
+                      i += 1
+                  elif ch == '/' and nxt == '*':
+                      in_block_comment = True
+                      i += 1
+                  elif ch == '"':
+                      in_str = True
+                  elif ch == '{':
+                      depth += 1
+                  elif ch == '}':
+                      depth -= 1
+                      if depth == 0:
+                          brace_end = i
+                          break
+              i += 1
+
+          if brace_end is None:
+              print("Penutup } openTun tidak ditemukan")
+              sys.exit(1)
+
+          orig_body = src[brace_start + 1:brace_end]
+          m_log = re.search(r'([A-Za-z_][\w.]*)\s*\(\s*"[^"]*openTun dipanggil', orig_body)
+          log_fn = m_log.group(1) if m_log else None
+
+          m_fd = re.search(r'(?:^|[;\n])[ \t]*([A-Za-z_][\w@.]*)\s*=\s*pfd(?=[ \t]*(?:;|\n|$))', orig_body)
+          if m_fd and m_fd.group(1) not in ('val', 'var'):
+              fd_var = m_fd.group(1)
+              save_pfd_code = f'{fd_var} = pfd\n                val fd = pfd.fd'
+          else:
+              fd_var = 'detachFd'
+              save_pfd_code = 'val fd = pfd.detachFd()'
+
+          line_start = src.rfind('\n', 0, m.start()) + 1
+          base_indent = re.match(r'[ \t]*', src[line_start:]).group(0)
+          ind = base_indent + '    '
+
+          if log_fn:
+              logger_line = f'val logTun: (String) -> Unit = {{ msg -> try {{ {log_fn}(msg) }} catch (_: Throwable) {{}} }}'
+          else:
+              logger_line = (
+                  'val logTun: (String) -> Unit = { msg -> try { '
+                  'val ts = java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date()); '
+                  'java.io.File(filesDir, "last_trace.log").appendText("[$ts] $msg\\n") '
+                  '} catch (_: Throwable) {} }'
+              )
+
+          null_guard = f'{ind}    val opt = {opt_name} ?: error("TunOptions null")\n' if is_null else f'{ind}    val opt = {opt_name}\n'
+
+          new_body = (
+              f'\n{ind}{logger_line}\n'
+              f'{ind}logTun("[TUN] openTun dipanggil (patched)")\n'
+              f'{ind}try {{\n'
+              f'{null_guard}'
+              f'{ind}    val rawMtu = try {{ opt.getMTU() }} catch (t: Throwable) {{ logTun("[TUN] getMTU warn: ${{t.message}}"); 1500 }}\n'
+              f'{ind}    val mtu = if (rawMtu in 1280..9000) rawMtu else 1500\n'
+              f'{ind}    logTun("[TUN] MTU raw=$rawMtu -> dipakai=$mtu")\n'
+              f'\n'
+              f'{ind}    val builder = Builder().setSession("ALL TUNNEL").setMtu(mtu)\n'
+              f'\n'
+              f'{ind}    var addrCount = 0\n'
+              f'{ind}    try {{\n'
+              f'{ind}        val inet4 = opt.getInet4Address()\n'
+              f'{ind}        if (inet4 != null) {{\n'
+              f'{ind}            while (inet4.hasNext()) {{\n'
+              f'{ind}                val addr = inet4.next()\n'
+              f'{ind}                val ip = addr.address()\n'
+              f'{ind}                val prefix = addr.prefix()\n'
+              f'{ind}                logTun("[TUN] addAddress $ip/$prefix")\n'
+              f'{ind}                builder.addAddress(ip, prefix)\n'
+              f'{ind}                addrCount++\n'
+              f'{ind}            }}\n'
+              f'{ind}        }}\n'
+              f'{ind}    }} catch (t: Throwable) {{\n'
+              f'{ind}        logTun("[TUN] inet4 warn: ${{t.javaClass.simpleName}}: ${{t.message}}")\n'
+              f'{ind}    }}\n'
+              f'{ind}    if (addrCount == 0) {{\n'
+              f'{ind}        logTun("[TUN] fallback addAddress 172.19.0.1/30")\n'
+              f'{ind}        builder.addAddress("172.19.0.1", 30)\n'
+              f'{ind}    }}\n'
+              f'\n'
+              f'{ind}    val autoRoute = try {{ opt.getAutoRoute() }} catch (t: Throwable) {{ logTun("[TUN] autoRoute warn: ${{t.message}}"); true }}\n'
+              f'{ind}    logTun("[TUN] autoRoute=$autoRoute")\n'
+              f'{ind}    if (autoRoute) {{\n'
+              f'{ind}        builder.addRoute("0.0.0.0", 0)\n'
+              f'{ind}    }}\n'
+              f'\n'
+              f'{ind}    try {{\n'
+              f'{ind}        val dns = opt.getDNSServerAddress()?.getValue()\n'
+              f'{ind}        if (!dns.isNullOrBlank()) {{\n'
+              f'{ind}            logTun("[TUN] addDnsServer $dns")\n'
+              f'{ind}            builder.addDnsServer(dns)\n'
+              f'{ind}        }} else {{\n'
+              f'{ind}            logTun("[TUN] DNS kosong, dilewati")\n'
+              f'{ind}        }}\n'
+              f'{ind}    }} catch (t: Throwable) {{\n'
+              f'{ind}        logTun("[TUN] DNS warn: ${{t.javaClass.simpleName}}: ${{t.message}}")\n'
+              f'{ind}    }}\n'
+              f'\n'
+              f'{ind}    try {{\n'
+              f'{ind}        builder.addDisallowedApplication(packageName)\n'
+              f'{ind}        logTun("[TUN] disallow $packageName OK")\n'
+              f'{ind}    }} catch (t: Throwable) {{\n'
+              f'{ind}        logTun("[TUN] disallow warn: ${{t.javaClass.simpleName}}: ${{t.message}}")\n'
+              f'{ind}    }}\n'
+              f'\n'
+              f'{ind}    logTun("[TUN] memanggil builder.establish()...")\n'
+              f'{ind}    val pfd = builder.establish()\n'
+              f'{ind}    if (pfd == null) {{\n'
+              f'{ind}        logTun("[TUN] ERR: builder.establish() null")\n'
+              f'{ind}        error("Gagal membuat interface TUN: establish() null")\n'
+              f'{ind}    }}\n'
+              f'\n'
+              f'{ind}    {save_pfd_code}\n'
+              f'{ind}    logTun("[TUN] establish OK fd=$fd -> return ke libbox")\n'
+              f'{ind}    return fd\n'
+              f'{ind}}} catch (t: Throwable) {{\n'
+              f'{ind}    val st = t.stackTraceToString().replace("\\n", " | ").take(500)\n'
+              f'{ind}    logTun("[TUN] ERR: ${{t.javaClass.simpleName}}: ${{t.message}} | $st")\n'
+              f'{ind}    throw t\n'
+              f'{ind}}}\n'
+              f'{base_indent}'
+          )
+
+          out = src[:brace_start + 1] + new_body + src[brace_end:]
+          if log_fn and '[8b] service.start OK' not in out:
+              out = re.sub(
+                  r'^([ \t]*)((?:boxS|s)ervice\??\.start\(\)[ \t]*)$',
+                  rf'\1\2\n\1{log_fn}("[8b] service.start OK")',
+                  out,
+                  count=1,
+                  flags=re.MULTILINE,
+              )
+
+          p.write_text(out, encoding="utf-8")
+          print(f"OK patched {p} | log_fn={log_fn} | fd_var={fd_var}")
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: ALL-TUNNEL-APK
