@@ -1527,6 +1527,14 @@ jobs:
 
             override fun sendNotification(notification: io.nekohasekai.libbox.Notification?) {}
 
+            override fun writeLog(message: String?) {
+              if (!message.isNullOrBlank()) {
+                try {
+                  emitLog("[libbox] ${message.trim()}")
+                } catch (_: Throwable) {}
+              }
+            }
+
             private fun startForegroundNotif(text: String) {
               val mgr = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
               if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
