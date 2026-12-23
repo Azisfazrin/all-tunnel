@@ -1,4 +1,4 @@
-name: Build APK (VMess Focus)
+name: Build APK (VMess DNS Direct)
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -1191,7 +1191,7 @@ jobs:
                 .put(JSONObject()
                   .put("tag", "dns-remote")
                   .put("address", "1.1.1.1")
-                  .put("detour", "proxy"))
+                  .put("detour", "direct"))
                 .put(JSONObject()
                   .put("tag", "dns-direct")
                   .put("address", "local")
@@ -1205,7 +1205,7 @@ jobs:
               val dnsObj = JSONObject()
                 .put("servers", dnsServers)
                 .put("rules", dnsRules)
-                .put("final", "dns-remote")
+                .put("final", "dns-direct")
                 .put("strategy", "ipv4_only")
 
               val routeRules = JSONArray()
