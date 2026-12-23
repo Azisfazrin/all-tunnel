@@ -1492,71 +1492,78 @@ jobs:
               }
             }
 
-            override fun openTun(options: TunOptions): Int {
-              trace("[TUN] 1. masuk openTun")
+            private fun readTunBool(options: TunOptions, methodName: String, fallback: Boolean): Boolean {
               return try {
-                trace("[TUN] 2. panggil getMTU()")
-                val rawMtu = try { options.getMTU() } catch (e: Throwable) {
-                  traceError("[TUN] getMTU warn", e)
-                  1500
-                }
-                val mtu = if (rawMtu in 1280..9000) rawMtu else 1500
-                trace("[TUN] 2b. getMTU=$rawMtu -> pakai=$mtu")
+                val method = options.javaClass.getMethod(methodName)
+                val value = method.invoke(options) as? Boolean ?: return fallback
+                value
+              } catch (_: Throwable) {
+                fallback
+              }
+            }
 
-                trace("[TUN] 3. panggil getAutoRoute()")
-                val autoRoute = try { options.getAutoRoute() } catch (e: Throwable) {
-                  traceError("[TUN] getAutoRoute warn", e)
-                  true
-                }
+            override fun openTun(options: TunOptions): Int {
+              trace("[TUN] 1. masuk openTun (bypass getMTU)")
+              return try {
+                val mtu = 1400
+                trace("[TUN] 2b. pakai mtu=$mtu")
+
+                val autoRoute = readTunBool(options, "getAutoRoute", true)
                 trace("[TUN] 3b. autoRoute=$autoRoute")
 
                 val builder = Builder()
                   .setSession("ALL TUNNEL")
                   .setMtu(mtu)
 
-                trace("[TUN] 4. panggil getInet4Address()")
-                var hasAddress = false
+                var addedAddress = false
                 try {
-                  val inet4 = options.getInet4Address()
+                  val getInet4 = options.javaClass.getMethod("getInet4Address")
+                  val inet4 = getInet4.invoke(options)
                   if (inet4 != null) {
-                    while (inet4.hasNext()) {
-                      val p = inet4.next()
-                      trace("[TUN] 4b. addAddress ${p.address()}/${p.prefix()}")
-                      builder.addAddress(p.address(), p.prefix())
-                      hasAddress = true
+                    val hasNext = inet4.javaClass.getMethod("hasNext")
+                    val next = inet4.javaClass.getMethod("next")
+                    while (hasNext.invoke(inet4) as? Boolean == true) {
+                      val prefix = next.invoke(inet4) ?: continue
+                      val addr = prefix.javaClass.getMethod("address").invoke(prefix)?.toString()
+                      val len = (prefix.javaClass.getMethod("prefix").invoke(prefix) as? Number)?.toInt()
+                      if (!addr.isNullOrBlank() && len != null) {
+                        builder.addAddress(addr, len)
+                        addedAddress = true
+                        trace("[TUN] 4b. addAddress $addr/$len")
+                      }
                     }
                   }
                 } catch (e: Throwable) {
-                  traceError("[TUN] getInet4Address warn", e)
+                  traceError("[TUN] inet4 fallback warn", e)
                 }
-                if (!hasAddress) {
-                  trace("[TUN] 4c. fallback addAddress 172.19.0.1/30")
+                if (!addedAddress) {
                   builder.addAddress("172.19.0.1", 30)
+                  trace("[TUN] 4c. fallback addAddress 172.19.0.1/30")
                 }
 
                 if (autoRoute) {
-                  trace("[TUN] 5. addRoute 0.0.0.0/0")
                   builder.addRoute("0.0.0.0", 0)
+                  trace("[TUN] 5. addRoute 0.0.0.0/0")
                 }
 
-                trace("[TUN] 6. panggil getDNSServerAddress()")
+                var dnsAdded = false
                 try {
-                  val dns = options.getDNSServerAddress()?.getValue()
-                  if (!dns.isNullOrBlank()) {
-                    trace("[TUN] 6b. addDnsServer $dns")
-                    builder.addDnsServer(dns)
-                  } else {
-                    trace("[TUN] 6b. dns kosong -> pakai 1.1.1.1")
-                    builder.addDnsServer("1.1.1.1")
+                  val dnsObj = options.javaClass.getMethod("getDNSServerAddress").invoke(options)
+                  val dnsVal = dnsObj?.javaClass?.getMethod("getValue")?.invoke(dnsObj)?.toString()
+                  if (!dnsVal.isNullOrBlank()) {
+                    builder.addDnsServer(dnsVal)
+                    dnsAdded = true
+                    trace("[TUN] 6b. addDnsServer $dnsVal")
                   }
-                } catch (e: Throwable) {
-                  traceError("[TUN] DNS warn", e)
+                } catch (_: Throwable) {}
+                if (!dnsAdded) {
                   builder.addDnsServer("1.1.1.1")
+                  trace("[TUN] 6b. fallback addDnsServer 1.1.1.1")
                 }
 
-                trace("[TUN] 7. addDisallowedApplication($packageName)")
                 try {
                   builder.addDisallowedApplication(packageName)
+                  trace("[TUN] 7. addDisallowedApplication($packageName)")
                 } catch (e: Throwable) {
                   traceError("[TUN] disallow warn", e)
                 }
