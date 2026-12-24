@@ -66,10 +66,18 @@
       android:text="/vmess-ws" />
 
     <EditText
+      android:id="@+id/etHostHeader"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="Host header (kosong = pakai Host)"
+      android:inputType="textNoSuggestions"
+      android:singleLine="true" />
+
+    <EditText
       android:id="@+id/etSni"
       android:layout_width="match_parent"
       android:layout_height="wrap_content"
-      android:hint="SNI / Host Header (kosong = pakai Host)"
+      android:hint="SNI (kosong = pakai Host)"
       android:inputType="textNoSuggestions"
       android:singleLine="true" />
 
@@ -79,6 +87,13 @@
       android:layout_height="wrap_content"
       android:checked="true"
       android:text="Aktifkan TLS" />
+
+    <CheckBox
+      android:id="@+id/cbAllowInsecure"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:checked="true"
+      android:text="Allow Insecure (TLS)" />
 
     <Button
       android:id="@+id/btnConnect"
