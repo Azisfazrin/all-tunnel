@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="#F3F4F6"
+  android:fillViewport="true">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:text="ALL TUNNEL"
+      android:textColor="#111827"
+      android:textSize="22sp"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/tvStatus"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="8dp"
+      android:layout_marginBottom="10dp"
+      android:background="#FEE2E2"
+      android:padding="10dp"
+      android:text="Status: Disconnected"
+      android:textColor="#991B1B"
+      android:textStyle="bold" />
+
+    <EditText
+      android:id="@+id/etHost"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="Host / Server"
+      android:inputType="textNoSuggestions"
+      android:singleLine="true" />
+
+    <EditText
+      android:id="@+id/etPort"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="Port"
+      android:inputType="number"
+      android:singleLine="true"
+      android:text="443" />
+
+    <EditText
+      android:id="@+id/etUuid"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="UUID (VMess)"
+      android:inputType="textNoSuggestions"
+      android:singleLine="true" />
+
+    <EditText
+      android:id="@+id/etPath"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="WS Path (contoh: /vmess-ws)"
+      android:inputType="textNoSuggestions"
+      android:singleLine="true"
+      android:text="/vmess-ws" />
+
+    <EditText
+      android:id="@+id/etSni"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:hint="SNI / Host Header (kosong = pakai Host)"
+      android:inputType="textNoSuggestions"
+      android:singleLine="true" />
+
+    <CheckBox
+      android:id="@+id/cbTls"
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:checked="true"
+      android:text="Aktifkan TLS" />
+
+    <Button
+      android:id="@+id/btnConnect"
+      android:layout_width="match_parent"
+      android:layout_height="52dp"
+      android:layout_marginTop="8dp"
+      android:text="CONNECT"
+      android:textStyle="bold" />
+
+    <LinearLayout
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="10dp"
+      android:gravity="center_vertical"
+      android:orientation="horizontal">
+
+      <TextView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:text="Log"
+        android:textColor="#111827"
+        android:textStyle="bold" />
+
+      <Button
+        android:id="@+id/btnClear"
+        android:layout_width="wrap_content"
+        android:layout_height="38dp"
+        android:text="Bersihkan"
+        android:textSize="12sp" />
+    </LinearLayout>
+
+    <TextView
+      android:id="@+id/tvLog"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:background="#111827"
+      android:minLines="10"
+      android:padding="10dp"
+      android:text="Siap."
+      android:textColor="#E5E7EB"
+      android:textIsSelectable="true"
+      android:textSize="11sp"
+      android:typeface="monospace" />
+  </LinearLayout>
+</ScrollView>
