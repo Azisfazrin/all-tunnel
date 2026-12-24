@@ -1,4 +1,4 @@
-name: Build APK (VMess DNS Direct)
+name: Build VMess Minimal (v0)
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -9,31 +9,34 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
-      - name: Buat Project Android Otomatis
+      - name: Buat Project VMess Minimal
         run: |
-          rm -rf app/src/main/java/com/alltunnel
+          rm -rf app/src settings.gradle build.gradle gradle.properties app/build.gradle
           mkdir -p app/libs
           curl -fsSL -o app/libs/libbox.aar https://github.com/Azisfazrin/all-tunnel/releases/download/libbox-latest/libbox.aar
           ls -lh app/libs/libbox.aar
           mkdir -p app/src/main/java/com/azis/alltunnel
           mkdir -p app/src/main/res/layout
-          mkdir -p app/src/main/res/values
+
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-          rootProject.name = "all-tunnel"
+          rootProject.name = "all-tunnel-vmess"
           include ':app'
           EOF
+
           cat > build.gradle <<'EOF'
           plugins {
             id 'com.android.application' version '8.5.2' apply false
             id 'org.jetbrains.kotlin.android' version '2.0.20' apply false
           }
           EOF
+
           cat > gradle.properties <<'EOF'
           android.useAndroidX=true
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           EOF
+
           cat > app/build.gradle <<'EOF'
           plugins {
             id 'com.android.application'
@@ -47,7 +50,7 @@ jobs:
               minSdk 24
               targetSdk 34
               versionCode 1
-              versionName "2.2"
+              versionName "0.1-vmess"
             }
             compileOptions {
               sourceCompatibility JavaVersion.VERSION_17
@@ -62,6 +65,7 @@ jobs:
             implementation 'androidx.appcompat:appcompat:1.7.0'
           }
           EOF
+
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -71,7 +75,7 @@ jobs:
             <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
             <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
             <application
-              android:label="ALL TUNNEL"
+              android:label="VMess Minimal"
               android:theme="@style/Theme.AppCompat.Light.NoActionBar"
               android:usesCleartextTraffic="true">
               <activity android:name=".MainActivity" android:exported="true">
@@ -90,11 +94,12 @@ jobs:
                 </intent-filter>
                 <property
                   android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                  android:value="Multi-protocol VPN tunneling service"/>
+                  android:value="VMess VPN service"/>
               </service>
             </application>
           </manifest>
           EOF
+
           cat > app/src/main/res/layout/activity_main.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
@@ -109,17 +114,10 @@ jobs:
               android:layout_height="wrap_content">
 
               <TextView
-                android:text="ALL TUNNEL"
-                android:textSize="24sp"
+                android:text="VMess Minimal (v0)"
+                android:textSize="22sp"
                 android:textStyle="bold"
                 android:textColor="#111827"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"/>
-              <TextView
-                android:text="SSH, VMess, VLESS, Trojan, SS, WireGuard, OpenVPN, SlowDNS, Proxy"
-                android:textSize="12sp"
-                android:textColor="#4B5563"
-                android:layout_marginBottom="8dp"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"/>
 
@@ -130,1230 +128,105 @@ jobs:
                 android:textColor="#991B1B"
                 android:background="#FEE2E2"
                 android:padding="10dp"
+                android:layout_marginTop="8dp"
                 android:layout_marginBottom="10dp"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
 
-              <LinearLayout
-                android:orientation="vertical"
-                android:background="#FFFFFF"
-                android:padding="12dp"
-                android:layout_marginBottom="12dp"
+              <EditText
+                android:id="@+id/etHost"
+                android:hint="Server Host (contoh: wti2.xmd.my.id)"
+                android:inputType="textNoSuggestions"
+                android:singleLine="true"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <LinearLayout
-                  android:orientation="horizontal"
-                  android:gravity="center_vertical"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <TextView
-                    android:id="@+id/tvPingBadge"
-                    android:text="Ping: OFF"
-                    android:textStyle="bold"
-                    android:textSize="14sp"
-                    android:textColor="#374151"
-                    android:background="#E5E7EB"
-                    android:paddingLeft="10dp"
-                    android:paddingRight="10dp"
-                    android:paddingTop="6dp"
-                    android:paddingBottom="6dp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"/>
-                  <TextView
-                    android:text=""
-                    android:layout_weight="1"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"/>
-                  <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/swAutoPing"
-                    android:text="Auto Ping"
-                    android:textStyle="bold"
-                    android:textColor="#111827"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
+                android:layout_height="wrap_content"/>
 
-                <TextView
-                  android:id="@+id/tvPingStats"
-                  android:text="Avg: - | Min/Max: - | Loss: 0% (0/0)"
-                  android:textSize="11sp"
-                  android:typeface="monospace"
-                  android:textColor="#4B5563"
-                  android:layout_marginTop="6dp"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"/>
-
-                <LinearLayout
-                  android:orientation="horizontal"
-                  android:layout_marginTop="6dp"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <Spinner
-                    android:id="@+id/spPingMode"
-                    android:layout_weight="1.3"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"/>
-                  <Spinner
-                    android:id="@+id/spPingInterval"
-                    android:layout_weight="1"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"/>
-                </LinearLayout>
-
-                <EditText
-                  android:id="@+id/etPingTarget"
-                  android:hint="Target (contoh: http://connectivitycheck.gstatic.com/generate_204)"
-                  android:text="http://connectivitycheck.gstatic.com/generate_204"
-                  android:textSize="12sp"
-                  android:inputType="textUri|textNoSuggestions"
-                  android:singleLine="true"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"/>
-
-                <LinearLayout
-                  android:orientation="horizontal"
-                  android:gravity="center_vertical"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <CheckBox
-                    android:id="@+id/cbPingLog"
-                    android:text="Tulis hasil ping ke log"
-                    android:textSize="12sp"
-                    android:layout_weight="1"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"/>
-                  <Button
-                    android:id="@+id/btnPingReset"
-                    android:text="Reset"
-                    android:textSize="12sp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="40dp"/>
-                </LinearLayout>
-              </LinearLayout>
-
-              <LinearLayout
-                android:orientation="vertical"
-                android:background="#FFFFFF"
-                android:padding="12dp"
-                android:layout_marginBottom="12dp"
+              <EditText
+                android:id="@+id/etPort"
+                android:hint="Port"
+                android:text="443"
+                android:inputType="number"
+                android:singleLine="true"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView
-                  android:text="Import Cepat (URI)"
-                  android:textStyle="bold"
-                  android:textColor="#111827"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"/>
-                <EditText
-                  android:id="@+id/etUri"
-                  android:hint="Tempel vmess://, vless://, trojan://, ss://, socks://, http://"
-                  android:textSize="13sp"
-                  android:maxLines="3"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"/>
-                <LinearLayout
-                  android:orientation="horizontal"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <Button
-                    android:id="@+id/btnPaste"
-                    android:text="Tempel"
-                    android:layout_weight="1"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"/>
-                  <Button
-                    android:id="@+id/btnImport"
-                    android:text="Import URI"
-                    android:layout_weight="1"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
-              </LinearLayout>
+                android:layout_height="wrap_content"/>
 
-              <LinearLayout
-                android:orientation="vertical"
-                android:background="#FFFFFF"
-                android:padding="12dp"
-                android:layout_marginBottom="12dp"
+              <EditText
+                android:id="@+id/etUuid"
+                android:hint="UUID"
+                android:inputType="textNoSuggestions"
+                android:singleLine="true"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-                <TextView
-                  android:text="Protokol Tunnel"
-                  android:textStyle="bold"
-                  android:textColor="#111827"
-                  android:layout_width="wrap_content"
-                  android:layout_height="wrap_content"/>
-                <Spinner
-                  android:id="@+id/spProtocol"
-                  android:layout_marginBottom="8dp"
-                  android:layout_width="match_parent"
-                  android:layout_height="48dp"/>
+                android:layout_height="wrap_content"/>
 
-                <EditText
-                  android:id="@+id/etProfileName"
-                  android:hint="Nama Profil (opsional)"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content"/>
+              <EditText
+                android:id="@+id/etPath"
+                android:hint="WS Path (contoh: /vmess-ws)"
+                android:text="/vmess-ws"
+                android:inputType="textNoSuggestions"
+                android:singleLine="true"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
 
-                <LinearLayout
-                  android:id="@+id/layoutCommonServer"
-                  android:orientation="vertical"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <EditText
-                    android:id="@+id/etHost"
-                    android:hint="Host / Server / Endpoint"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <EditText
-                    android:id="@+id/etPort"
-                    android:hint="Port"
-                    android:text="443"
-                    android:inputType="number"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
+              <EditText
+                android:id="@+id/etSni"
+                android:hint="SNI / Host Header (kosong = sama dengan Server Host)"
+                android:inputType="textNoSuggestions"
+                android:singleLine="true"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"/>
 
-                <LinearLayout
-                  android:id="@+id/layoutTlsSni"
-                  android:orientation="vertical"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <EditText
-                    android:id="@+id/etSni"
-                    android:hint="SNI / Bug Host (opsional)"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <CheckBox
-                    android:id="@+id/cbTls"
-                    android:text="Aktifkan TLS / SSL"
-                    android:checked="true"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
+              <CheckBox
+                android:id="@+id/cbTls"
+                android:text="Aktifkan TLS"
+                android:checked="true"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"/>
 
-                <LinearLayout
-                  android:id="@+id/layoutSsh"
-                  android:orientation="vertical"
-                  android:visibility="gone"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <TextView
-                    android:text="Mode SSH"
-                    android:textSize="12sp"
-                    android:textColor="#374151"
-                    android:layout_marginTop="4dp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"/>
-                  <Spinner
-                    android:id="@+id/spSshMode"
-                    android:layout_width="match_parent"
-                    android:layout_height="44dp"/>
-                  <EditText
-                    android:id="@+id/etSshUser"
-                    android:hint="Username SSH"
-                    android:inputType="textNoSuggestions"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <EditText
-                    android:id="@+id/etSshPass"
-                    android:hint="Password SSH"
-                    android:inputType="textPassword"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <EditText
-                    android:id="@+id/etPayload"
-                    android:hint="Payload HTTP/WS (contoh: GET / [protocol][crlf]Host: [host][crlf]Upgrade: websocket[crlf][crlf])"
-                    android:minLines="2"
-                    android:textSize="13sp"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
-
-                <LinearLayout
-                  android:id="@+id/layoutV2ray"
-                  android:orientation="vertical"
-                  android:visibility="gone"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <EditText
-                    android:id="@+id/etUuid"
-                    android:hint="UUID (VMess/VLESS) atau Password (Trojan)"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <TextView
-                    android:text="Transport / Network"
-                    android:textSize="12sp"
-                    android:textColor="#374151"
-                    android:layout_marginTop="4dp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"/>
-                  <Spinner
-                    android:id="@+id/spNetwork"
-                    android:layout_width="match_parent"
-                    android:layout_height="44dp"/>
-                  <EditText
-                    android:id="@+id/etPath"
-                    android:hint="WS Path / gRPC Service Name (contoh: /vmess)"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <EditText
-                    android:id="@+id/etHostHeader"
-                    android:hint="WS Host Header (opsional)"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
-
-                <LinearLayout
-                  android:id="@+id/layoutSs"
-                  android:orientation="vertical"
-                  android:visibility="gone"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <TextView
-                    android:text="Method / Cipher"
-                    android:textSize="12sp"
-                    android:textColor="#374151"
-                    android:layout_marginTop="4dp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"/>
-                  <Spinner
-                    android:id="@+id/spSsMethod"
-                    android:layout_width="match_parent"
-                    android:layout_height="44dp"/>
-                  <EditText
-                    android:id="@+id/etSsPassword"
-                    android:hint="Password Shadowsocks"
-                    android:inputType="textPassword"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
-
-                <LinearLayout
-                  android:id="@+id/layoutWg"
-                  android:orientation="vertical"
-                  android:visibility="gone"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <EditText
-                    android:id="@+id/etWgPrivateKey"
-                    android:hint="Interface Private Key"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <EditText
-                    android:id="@+id/etWgPeerPublicKey"
-                    android:hint="Peer Public Key"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <EditText
-                    android:id="@+id/etWgAddress"
-                    android:hint="Interface Address (contoh: 10.0.0.2/32)"
-                    android:text="10.0.0.2/32"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
-
-                <LinearLayout
-                  android:id="@+id/layoutOvpn"
-                  android:orientation="vertical"
-                  android:visibility="gone"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <EditText
-                    android:id="@+id/etOvpnConfig"
-                    android:hint="Tempel isi file konfigurasi .ovpn di sini"
-                    android:minLines="5"
-                    android:gravity="top"
-                    android:textSize="12sp"
-                    android:typeface="monospace"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
-
-                <LinearLayout
-                  android:id="@+id/layoutDns"
-                  android:orientation="vertical"
-                  android:visibility="gone"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <EditText
-                    android:id="@+id/etDnsNs"
-                    android:hint="Nameserver Domain (NS)"
-                    android:inputType="textNoSuggestions"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <EditText
-                    android:id="@+id/etDnsPubKey"
-                    android:hint="Public Key DNSTT"
-                    android:inputType="textNoSuggestions"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <EditText
-                    android:id="@+id/etDnsResolver"
-                    android:hint="Resolver UDP (contoh: 1.1.1.1:53)"
-                    android:text="1.1.1.1:53"
-                    android:inputType="textNoSuggestions"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <EditText
-                    android:id="@+id/etDnsUser"
-                    android:hint="Username SlowDNS / SSH"
-                    android:inputType="textNoSuggestions"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <EditText
-                    android:id="@+id/etDnsPass"
-                    android:hint="Kata Sandi SlowDNS / SSH"
-                    android:inputType="textPassword"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
-
-                <LinearLayout
-                  android:id="@+id/layoutProxy"
-                  android:orientation="vertical"
-                  android:visibility="gone"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <Spinner
-                    android:id="@+id/spProxyType"
-                    android:layout_width="match_parent"
-                    android:layout_height="44dp"/>
-                  <EditText
-                    android:id="@+id/etProxyUser"
-                    android:hint="Username Proxy (opsional)"
-                    android:inputType="textNoSuggestions"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                  <EditText
-                    android:id="@+id/etProxyPass"
-                    android:hint="Password Proxy (opsional)"
-                    android:inputType="textPassword"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
-
-                <LinearLayout
-                  android:orientation="horizontal"
-                  android:layout_marginTop="8dp"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <Button
-                    android:id="@+id/btnSave"
-                    android:text="Simpan Profil"
-                    android:layout_weight="1"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"/>
-                  <Button
-                    android:id="@+id/btnLoad"
-                    android:text="Muat Profil"
-                    android:layout_weight="1"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
-
-                <LinearLayout
-                  android:orientation="horizontal"
-                  android:layout_width="match_parent"
-                  android:layout_height="wrap_content">
-                  <Button
-                    android:id="@+id/btnTest"
-                    android:text="Tes Koneksi"
-                    android:layout_weight="1"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"/>
-                  <Button
-                    android:id="@+id/btnGenerateConfig"
-                    android:text="Lihat JSON"
-                    android:layout_weight="1"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"/>
-                </LinearLayout>
-
-                <Button
-                  android:id="@+id/btnConnect"
-                  android:text="CONNECT"
-                  android:textStyle="bold"
-                  android:layout_marginTop="6dp"
-                  android:layout_width="match_parent"
-                  android:layout_height="56dp"/>
-              </LinearLayout>
+              <Button
+                android:id="@+id/btnConnect"
+                android:text="CONNECT"
+                android:textStyle="bold"
+                android:layout_marginTop="8dp"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"/>
 
               <LinearLayout
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
+                android:layout_marginTop="10dp"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content">
                 <TextView
-                  android:text="Log Aktivitas"
+                  android:text="Log"
                   android:textStyle="bold"
                   android:textColor="#111827"
                   android:layout_weight="1"
                   android:layout_width="0dp"
                   android:layout_height="wrap_content"/>
                 <Button
-                  android:id="@+id/btnClearLog"
+                  android:id="@+id/btnClear"
                   android:text="Bersihkan"
                   android:textSize="12sp"
                   android:layout_width="wrap_content"
-                  android:layout_height="40dp"/>
+                  android:layout_height="38dp"/>
               </LinearLayout>
+
               <TextView
                 android:id="@+id/tvLog"
-                android:text="Siap. Pilih protokol atau tempel URI untuk memulai."
+                android:text="Siap. Isi data VMess lalu tekan CONNECT."
                 android:textColor="#E5E7EB"
                 android:background="#111827"
                 android:typeface="monospace"
-                android:textSize="12sp"
+                android:textSize="11sp"
                 android:padding="10dp"
-                android:minLines="8"
+                android:minLines="10"
                 android:textIsSelectable="true"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
             </LinearLayout>
           </ScrollView>
           EOF
-          cat > app/src/main/java/com/azis/alltunnel/TunnelProtocol.kt <<'EOF'
-          package com.azis.alltunnel
 
-          import org.json.JSONObject
-
-          enum class TunnelProtocol(val label: String) {
-            SSH("SSH (Direct / SSL / WS)"),
-            VMESS("VMess"),
-            VLESS("VLESS"),
-            TROJAN("Trojan"),
-            SHADOWSOCKS("Shadowsocks"),
-            WIREGUARD("WireGuard"),
-            OPENVPN("OpenVPN (.ovpn)"),
-            SLOWDNS("SlowDNS / DNSTT"),
-            PROXY("SOCKS5 / HTTP Proxy")
-          }
-
-          data class TunnelConfig(
-            val protocol: TunnelProtocol = TunnelProtocol.VMESS,
-            val profileName: String = "",
-            val host: String = "",
-            val port: Int = 443,
-            val sni: String = "",
-            val tls: Boolean = true,
-            val sshMode: String = "Direct",
-            val sshUser: String = "",
-            val sshPass: String = "",
-            val payload: String = "",
-            val uuid: String = "",
-            val network: String = "ws",
-            val path: String = "",
-            val hostHeader: String = "",
-            val ssMethod: String = "aes-256-gcm",
-            val ssPassword: String = "",
-            val wgPrivateKey: String = "",
-            val wgPeerPublicKey: String = "",
-            val wgAddress: String = "10.0.0.2/32",
-            val ovpnConfig: String = "",
-            val dnsNs: String = "",
-            val dnsPubKey: String = "",
-            val dnsResolver: String = "1.1.1.1:53",
-            val dnsUser: String = "",
-            val dnsPass: String = "",
-            val proxyType: String = "SOCKS5",
-            val proxyUser: String = "",
-            val proxyPass: String = ""
-          ) {
-            fun toJson(): String {
-              return JSONObject().apply {
-                put("protocol", protocol.name)
-                put("profileName", profileName)
-                put("host", host)
-                put("port", port)
-                put("sni", sni)
-                put("tls", tls)
-                put("sshMode", sshMode)
-                put("sshUser", sshUser)
-                put("sshPass", sshPass)
-                put("payload", payload)
-                put("uuid", uuid)
-                put("network", network)
-                put("path", path)
-                put("hostHeader", hostHeader)
-                put("ssMethod", ssMethod)
-                put("ssPassword", ssPassword)
-                put("wgPrivateKey", wgPrivateKey)
-                put("wgPeerPublicKey", wgPeerPublicKey)
-                put("wgAddress", wgAddress)
-                put("ovpnConfig", ovpnConfig)
-                put("dnsNs", dnsNs)
-                put("dnsPubKey", dnsPubKey)
-                put("dnsResolver", dnsResolver)
-                put("dnsUser", dnsUser)
-                put("dnsPass", dnsPass)
-                put("proxyType", proxyType)
-                put("proxyUser", proxyUser)
-                put("proxyPass", proxyPass)
-              }.toString()
-            }
-
-            companion object {
-              fun fromJson(raw: String): TunnelConfig {
-                val o = JSONObject(raw)
-                val protoName = o.optString("protocol", TunnelProtocol.VMESS.name)
-                val proto = TunnelProtocol.values().firstOrNull { it.name == protoName } ?: TunnelProtocol.VMESS
-                return TunnelConfig(
-                  protocol = proto,
-                  profileName = o.optString("profileName"),
-                  host = o.optString("host"),
-                  port = o.optInt("port", 443),
-                  sni = o.optString("sni"),
-                  tls = o.optBoolean("tls", true),
-                  sshMode = o.optString("sshMode", "Direct"),
-                  sshUser = o.optString("sshUser"),
-                  sshPass = o.optString("sshPass"),
-                  payload = o.optString("payload"),
-                  uuid = o.optString("uuid"),
-                  network = o.optString("network", "ws"),
-                  path = o.optString("path"),
-                  hostHeader = o.optString("hostHeader"),
-                  ssMethod = o.optString("ssMethod", "aes-256-gcm"),
-                  ssPassword = o.optString("ssPassword"),
-                  wgPrivateKey = o.optString("wgPrivateKey"),
-                  wgPeerPublicKey = o.optString("wgPeerPublicKey"),
-                  wgAddress = o.optString("wgAddress", "10.0.0.2/32"),
-                  ovpnConfig = o.optString("ovpnConfig"),
-                  dnsNs = o.optString("dnsNs"),
-                  dnsPubKey = o.optString("dnsPubKey"),
-                  dnsResolver = o.optString("dnsResolver", "1.1.1.1:53"),
-                  dnsUser = o.optString("dnsUser"),
-                  dnsPass = o.optString("dnsPass"),
-                  proxyType = o.optString("proxyType", "SOCKS5"),
-                  proxyUser = o.optString("proxyUser"),
-                  proxyPass = o.optString("proxyPass")
-                )
-              }
-            }
-          }
-          EOF
-          cat > app/src/main/java/com/azis/alltunnel/AutoPingManager.kt <<'EOF'
-          package com.azis.alltunnel
-
-          import android.os.SystemClock
-          import java.net.HttpURLConnection
-          import java.net.InetSocketAddress
-          import java.net.Socket
-          import java.net.URL
-          import java.util.concurrent.Executors
-          import java.util.concurrent.ScheduledExecutorService
-          import java.util.concurrent.ScheduledFuture
-          import java.util.concurrent.TimeUnit
-          import java.util.concurrent.atomic.AtomicInteger
-
-          data class PingTarget(
-            val isHttp: Boolean,
-            val target: String
-          )
-
-          data class PingResult(
-            val ok: Boolean,
-            val latencyMs: Long,
-            val target: String,
-            val error: String?,
-            val avgMs: Long,
-            val minMs: Long,
-            val maxMs: Long,
-            val sent: Int,
-            val failed: Int,
-            val lossPct: Int,
-            val skipped: Boolean = false
-          )
-
-          class AutoPingManager {
-            private var scheduler: ScheduledExecutorService? = null
-            private var future: ScheduledFuture<*>? = null
-            private val generation = AtomicInteger(0)
-
-            @Volatile
-            var activeTarget: PingTarget = PingTarget(true, DEFAULT_HTTP_TARGET)
-
-            private var sent = 0
-            private var failed = 0
-            private var okCount = 0
-            private var sumMs = 0L
-            private var minMs = Long.MAX_VALUE
-            private var maxMs = 0L
-
-            @Synchronized
-            fun resetStats() {
-              sent = 0
-              failed = 0
-              okCount = 0
-              sumMs = 0L
-              minMs = Long.MAX_VALUE
-              maxMs = 0L
-            }
-
-            fun start(intervalSec: Long, onResult: (PingResult) -> Unit) {
-              stop()
-              val gen = generation.incrementAndGet()
-              val exec = scheduler?.takeIf { !it.isShutdown }
-                ?: Executors.newSingleThreadScheduledExecutor().also { scheduler = it }
-              future = exec.scheduleWithFixedDelay(
-                {
-                  if (gen != generation.get()) return@scheduleWithFixedDelay
-                  val target = activeTarget
-                  val res = executeOnce(target)
-                  if (gen != generation.get()) return@scheduleWithFixedDelay
-                  onResult(res)
-                },
-                0L,
-                intervalSec.coerceAtLeast(1L),
-                TimeUnit.SECONDS
-              )
-            }
-
-            fun stop() {
-              generation.incrementAndGet()
-              future?.cancel(true)
-              future = null
-            }
-
-            fun shutdown() {
-              stop()
-              scheduler?.shutdownNow()
-              scheduler = null
-            }
-
-            private fun executeOnce(pt: PingTarget): PingResult {
-              val rawTarget = pt.target.trim()
-              if (rawTarget.isEmpty()) {
-                return snapshot(ok = false, latencyMs = 0L, target = "", error = "Target belum diisi", skipped = true)
-              }
-
-              val outcome: Triple<Boolean, Long, String?> = if (pt.isHttp) {
-                pingHttp(rawTarget)
-              } else {
-                pingTcp(rawTarget)
-              }
-
-              val (ok, latencyMs, err) = outcome
-              return synchronized(this) {
-                sent++
-                if (ok) {
-                  okCount++
-                  sumMs += latencyMs
-                  if (latencyMs < minMs) minMs = latencyMs
-                  if (latencyMs > maxMs) maxMs = latencyMs
-                } else {
-                  failed++
-                }
-                buildSnapshot(ok, latencyMs, rawTarget, err, false)
-              }
-            }
-
-            @Synchronized
-            private fun snapshot(
-              ok: Boolean,
-              latencyMs: Long,
-              target: String,
-              error: String?,
-              skipped: Boolean
-            ): PingResult = buildSnapshot(ok, latencyMs, target, error, skipped)
-
-            private fun buildSnapshot(
-              ok: Boolean,
-              latencyMs: Long,
-              target: String,
-              error: String?,
-              skipped: Boolean
-            ): PingResult {
-              val avg = if (okCount > 0) sumMs / okCount else 0L
-              val minVal = if (okCount > 0) minMs else 0L
-              val maxVal = if (okCount > 0) maxMs else 0L
-              val loss = if (sent > 0) (failed * 100) / sent else 0
-              return PingResult(ok, latencyMs, target, error, avg, minVal, maxVal, sent, failed, loss, skipped)
-            }
-
-            private fun pingTcp(raw: String): Triple<Boolean, Long, String?> {
-              val hp = parseHostPort(raw, 443) ?: return Triple(false, 0L, "Format host:port tidak valid")
-              var socket: Socket? = null
-              return try {
-                val start = SystemClock.elapsedRealtime()
-                socket = Socket()
-                socket.connect(InetSocketAddress(hp.first, hp.second), TIMEOUT_MS)
-                val ms = (SystemClock.elapsedRealtime() - start).coerceAtLeast(0L)
-                Triple(true, ms, null)
-              } catch (e: Exception) {
-                Triple(false, 0L, e.javaClass.simpleName)
-              } finally {
-                try { socket?.close() } catch (_: Exception) {}
-              }
-            }
-
-            private fun pingHttp(raw: String): Triple<Boolean, Long, String?> {
-              val urlStr = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) {
-                raw
-              } else {
-                "http://$raw"
-              }
-              var conn: HttpURLConnection? = null
-              return try {
-                val start = SystemClock.elapsedRealtime()
-                conn = (URL(urlStr).openConnection() as? HttpURLConnection)
-                  ?: return Triple(false, 0L, "URL bukan HTTP/HTTPS")
-                conn.requestMethod = "GET"
-                conn.connectTimeout = TIMEOUT_MS
-                conn.readTimeout = TIMEOUT_MS
-                conn.instanceFollowRedirects = false
-                conn.useCaches = false
-                conn.setRequestProperty("Connection", "close")
-                val code = conn.responseCode
-                val ms = (SystemClock.elapsedRealtime() - start).coerceAtLeast(0L)
-                if (code in 200..399) {
-                  Triple(true, ms, null)
-                } else {
-                  Triple(false, ms, "HTTP $code")
-                }
-              } catch (e: Exception) {
-                Triple(false, 0L, e.javaClass.simpleName)
-              } finally {
-                try { conn?.disconnect() } catch (_: Exception) {}
-              }
-            }
-
-            companion object {
-              const val DEFAULT_HTTP_TARGET = "http://connectivitycheck.gstatic.com/generate_204"
-              const val DEFAULT_TCP_TARGET = "1.1.1.1:443"
-              private const val TIMEOUT_MS = 3000
-
-              fun parseHostPort(raw: String, defaultPort: Int = 443): Pair<String, Int>? {
-                var s = raw.trim()
-                if (s.isEmpty()) return null
-                val schemeIdx = s.indexOf("://")
-                if (schemeIdx >= 0) s = s.substring(schemeIdx + 3)
-                s = s.substringBefore('/').substringBefore('?').substringBefore('#').trim()
-                if (s.isEmpty()) return null
-                if (s.startsWith("[")) {
-                  val end = s.indexOf(']')
-                  if (end <= 1) return null
-                  val host = s.substring(1, end)
-                  val rest = s.substring(end + 1)
-                  val port = if (rest.startsWith(":")) rest.substring(1).toIntOrNull() ?: defaultPort else defaultPort
-                  return if (port in 1..65535) host to port else null
-                }
-                val colonIdx = s.lastIndexOf(':')
-                if (colonIdx > 0 && s.indexOf(':') == colonIdx) {
-                  val host = s.substring(0, colonIdx).trim()
-                  val port = s.substring(colonIdx + 1).trim().toIntOrNull() ?: defaultPort
-                  if (host.isEmpty() || port !in 1..65535) return null
-                  return host to port
-                }
-                return s to defaultPort
-              }
-            }
-          }
-          EOF
-          cat > app/src/main/java/com/azis/alltunnel/UriParser.kt <<'EOF'
-          package com.azis.alltunnel
-
-          import android.util.Base64
-          import org.json.JSONObject
-          import java.net.URI
-          import java.net.URLDecoder
-
-          object UriParser {
-            fun parse(rawInput: String): TunnelConfig? {
-              val s = rawInput.trim()
-              return try {
-                when {
-                  s.startsWith("vmess://", true) -> parseVmess(s)
-                  s.startsWith("vless://", true) -> parseVlessOrTrojan(s, TunnelProtocol.VLESS)
-                  s.startsWith("trojan://", true) -> parseVlessOrTrojan(s, TunnelProtocol.TROJAN)
-                  s.startsWith("ss://", true) -> parseShadowsocks(s)
-                  s.startsWith("socks://", true) || s.startsWith("socks5://", true) ||
-                    s.startsWith("http://", true) || s.startsWith("https://", true) -> parseProxy(s)
-                  else -> null
-                }
-              } catch (_: Exception) {
-                null
-              }
-            }
-
-            private fun parseVmess(uriStr: String): TunnelConfig {
-              val b64 = uriStr.substring(8).trim()
-              val json = JSONObject(decodeBase64Flexible(b64))
-              val port = json.optString("port", "443").toIntOrNull() ?: 443
-              val tls = json.optString("tls", "").equals("tls", true)
-              val hostHeader = json.optString("host", "")
-              val sni = json.optString("sni", hostHeader)
-              return TunnelConfig(
-                protocol = TunnelProtocol.VMESS,
-                profileName = json.optString("ps", "VMess"),
-                host = json.optString("add", ""),
-                port = port,
-                sni = sni,
-                tls = tls,
-                uuid = json.optString("id", ""),
-                network = json.optString("net", "ws").ifBlank { "ws" },
-                path = json.optString("path", ""),
-                hostHeader = hostHeader
-              )
-            }
-
-            private fun parseVlessOrTrojan(uriStr: String, protocol: TunnelProtocol): TunnelConfig? {
-              val uri = URI(uriStr.replace(" ", "%20"))
-              val host = uri.host?.removePrefix("[")?.removeSuffix("]") ?: return null
-              val port = if (uri.port > 0) uri.port else 443
-              val params = parseQuery(uri.rawQuery)
-              val defaultTls = protocol == TunnelProtocol.TROJAN
-              val security = params["security"] ?: if (defaultTls) "tls" else "none"
-              val tls = security.equals("tls", true) || security.equals("reality", true)
-              val hostHeader = params["host"] ?: ""
-              val sni = params["sni"] ?: params["peer"] ?: hostHeader
-              val path = params["path"] ?: params["serviceName"] ?: ""
-              val network = params["type"] ?: "tcp"
-              return TunnelConfig(
-                protocol = protocol,
-                profileName = uri.fragment?.let { safeDecode(it) } ?: protocol.name,
-                host = host,
-                port = port,
-                sni = sni,
-                tls = tls,
-                uuid = uri.userInfo ?: "",
-                network = network,
-                path = path,
-                hostHeader = hostHeader
-              )
-            }
-
-            private fun parseShadowsocks(uriStr: String): TunnelConfig? {
-              val body = uriStr.substring(5).trim()
-              val hashIdx = body.indexOf('#')
-              val mainPart = if (hashIdx >= 0) body.substring(0, hashIdx) else body
-              val remark = if (hashIdx >= 0) safeDecode(body.substring(hashIdx + 1)) else "Shadowsocks"
-
-              val methodPass: String
-              val hostPort: String
-              if (mainPart.contains("@")) {
-                val atIdx = mainPart.lastIndexOf('@')
-                val left = mainPart.substring(0, atIdx)
-                methodPass = if (left.contains(":")) left else decodeBase64Flexible(left)
-                hostPort = mainPart.substring(atIdx + 1)
-              } else {
-                val decoded = decodeBase64Flexible(mainPart)
-                val atIdx = decoded.lastIndexOf('@')
-                if (atIdx < 0) return null
-                methodPass = decoded.substring(0, atIdx)
-                hostPort = decoded.substring(atIdx + 1)
-              }
-
-              val mpIdx = methodPass.indexOf(':')
-              if (mpIdx < 0) return null
-              val method = methodPass.substring(0, mpIdx)
-              val password = methodPass.substring(mpIdx + 1)
-
-              val cleanHp = hostPort.substringBefore('/').substringBefore('?')
-              val colonIdx = cleanHp.lastIndexOf(':')
-              val host = (if (colonIdx > 0) cleanHp.substring(0, colonIdx) else cleanHp)
-                .removePrefix("[").removeSuffix("]")
-              val port = if (colonIdx > 0) cleanHp.substring(colonIdx + 1).toIntOrNull() ?: 8388 else 8388
-
-              return TunnelConfig(
-                protocol = TunnelProtocol.SHADOWSOCKS,
-                profileName = remark,
-                host = host,
-                port = port,
-                tls = false,
-                ssMethod = method,
-                ssPassword = password
-              )
-            }
-
-            private fun parseProxy(uriStr: String): TunnelConfig? {
-              val uri = URI(uriStr.replace(" ", "%20"))
-              val host = uri.host?.removePrefix("[")?.removeSuffix("]") ?: return null
-              val isHttp = uri.scheme.startsWith("http", true)
-              val port = if (uri.port > 0) uri.port else if (isHttp) 8080 else 1080
-              val ui = uri.userInfo ?: ""
-              val cIdx = ui.indexOf(':')
-              val user = if (cIdx >= 0) ui.substring(0, cIdx) else ui
-              val pass = if (cIdx >= 0) ui.substring(cIdx + 1) else ""
-              return TunnelConfig(
-                protocol = TunnelProtocol.PROXY,
-                profileName = uri.fragment?.let { safeDecode(it) } ?: if (isHttp) "HTTP Proxy" else "SOCKS5 Proxy",
-                host = host,
-                port = port,
-                tls = uri.scheme.equals("https", true),
-                proxyType = if (isHttp) "HTTP" else "SOCKS5",
-                proxyUser = user,
-                proxyPass = pass
-              )
-            }
-
-            private fun parseQuery(rawQuery: String?): Map<String, String> {
-              if (rawQuery.isNullOrBlank()) return emptyMap()
-              val map = mutableMapOf<String, String>()
-              for (pair in rawQuery.split("&")) {
-                val idx = pair.indexOf('=')
-                if (idx > 0) {
-                  val k = safeDecode(pair.substring(0, idx))
-                  val v = safeDecode(pair.substring(idx + 1))
-                  map[k] = v
-                }
-              }
-              return map
-            }
-
-            private fun safeDecode(value: String): String {
-              return try {
-                URLDecoder.decode(value, "UTF-8")
-              } catch (_: Exception) {
-                value
-              }
-            }
-
-            private fun decodeBase64Flexible(input: String): String {
-              var clean = input.trim().replace("\n", "").replace("\r", "")
-                .replace('-', '+').replace('_', '/')
-              val mod = clean.length % 4
-              if (mod != 0) clean += "=".repeat(4 - mod)
-              return String(Base64.decode(clean, Base64.DEFAULT), Charsets.UTF_8)
-            }
-          }
-          EOF
-          cat > app/src/main/java/com/azis/alltunnel/CoreConfigBuilder.kt <<'EOF'
-          package com.azis.alltunnel
-
-          import org.json.JSONArray
-          import org.json.JSONObject
-
-          object CoreConfigBuilder {
-            fun buildSingBoxConfig(cfg: TunnelConfig): String {
-              if (cfg.protocol == TunnelProtocol.SSH ||
-                cfg.protocol == TunnelProtocol.OPENVPN ||
-                cfg.protocol == TunnelProtocol.SLOWDNS
-              ) {
-                return JSONObject().apply {
-                  put("protocol", cfg.protocol.name)
-                  put("note", "Protokol ini memerlukan engine terpisah (SSH/OpenVPN/DNSTT), bukan sing-box.")
-                  put("config", JSONObject(cfg.toJson()))
-                }.toString(2)
-              }
-
-              val outbound = JSONObject().apply {
-                put("tag", "proxy")
-                put("server", cfg.host)
-                put("server_port", cfg.port)
-              }
-
-              when (cfg.protocol) {
-                TunnelProtocol.VMESS -> {
-                  outbound.put("type", "vmess")
-                  outbound.put("uuid", cfg.uuid)
-                  outbound.put("security", "auto")
-                  applyTlsAndTransport(outbound, cfg)
-                }
-                TunnelProtocol.VLESS -> {
-                  outbound.put("type", "vless")
-                  outbound.put("uuid", cfg.uuid)
-                  applyTlsAndTransport(outbound, cfg)
-                }
-                TunnelProtocol.TROJAN -> {
-                  outbound.put("type", "trojan")
-                  outbound.put("password", cfg.uuid)
-                  applyTlsAndTransport(outbound, cfg)
-                }
-                TunnelProtocol.SHADOWSOCKS -> {
-                  outbound.put("type", "shadowsocks")
-                  outbound.put("method", cfg.ssMethod)
-                  outbound.put("password", cfg.ssPassword)
-                }
-                TunnelProtocol.WIREGUARD -> {
-                  outbound.put("type", "wireguard")
-                  outbound.put("local_address", JSONArray().put(cfg.wgAddress.ifBlank { "10.0.0.2/32" }))
-                  outbound.put("private_key", cfg.wgPrivateKey)
-                  outbound.put("peer_public_key", cfg.wgPeerPublicKey)
-                }
-                TunnelProtocol.PROXY -> {
-                  outbound.put("type", if (cfg.proxyType.equals("HTTP", true)) "http" else "socks")
-                  if (cfg.proxyUser.isNotBlank()) outbound.put("username", cfg.proxyUser)
-                  if (cfg.proxyPass.isNotBlank()) outbound.put("password", cfg.proxyPass)
-                }
-                else -> {}
-              }
-
-              val tunInbound = JSONObject().apply {
-                put("type", "tun")
-                put("tag", "tun-in")
-                put("address", JSONArray().put("172.19.0.1/30"))
-                put("auto_route", true)
-                put("strict_route", true)
-              }
-
-              val dnsServers = JSONArray()
-                .put(JSONObject()
-                  .put("tag", "dns-remote")
-                  .put("address", "1.1.1.1")
-                  .put("detour", "direct"))
-                .put(JSONObject()
-                  .put("tag", "dns-direct")
-                  .put("address", "local")
-                  .put("detour", "direct"))
-
-              val dnsRules = JSONArray()
-                .put(JSONObject()
-                  .put("outbound", "any")
-                  .put("server", "dns-direct"))
-
-              val dnsObj = JSONObject()
-                .put("servers", dnsServers)
-                .put("rules", dnsRules)
-                .put("final", "dns-direct")
-                .put("strategy", "ipv4_only")
-
-              val routeRules = JSONArray()
-                .put(JSONObject()
-                  .put("protocol", "dns")
-                  .put("outbound", "dns-out"))
-
-              val routeObj = JSONObject()
-                .put("auto_detect_interface", true)
-                .put("rules", routeRules)
-                .put("final", "proxy")
-
-              val outbounds = JSONArray()
-                .put(outbound)
-                .put(JSONObject().put("type", "direct").put("tag", "direct"))
-                .put(JSONObject().put("type", "dns").put("tag", "dns-out"))
-
-              val root = JSONObject().apply {
-                put("log", JSONObject().put("level", "info"))
-                put("dns", dnsObj)
-                put("inbounds", JSONArray().put(tunInbound))
-                put("outbounds", outbounds)
-                put("route", routeObj)
-              }
-              return root.toString(2)
-            }
-
-            private fun applyTlsAndTransport(outbound: JSONObject, cfg: TunnelConfig) {
-              if (cfg.tls || cfg.protocol == TunnelProtocol.TROJAN) {
-                val tlsObj = JSONObject().put("enabled", true).put("insecure", true)
-                val serverName = cfg.sni.ifBlank { cfg.host }
-                if (serverName.isNotBlank()) tlsObj.put("server_name", serverName)
-                outbound.put("tls", tlsObj)
-              }
-
-              when (cfg.network.lowercase()) {
-                "ws" -> {
-                  val t = JSONObject().put("type", "ws")
-                  if (cfg.path.isNotBlank()) t.put("path", cfg.path)
-                  val hdr = cfg.hostHeader.ifBlank { cfg.host }
-                  if (hdr.isNotBlank()) t.put("headers", JSONObject().put("Host", hdr))
-                  outbound.put("transport", t)
-                }
-                "grpc" -> {
-                  val t = JSONObject().put("type", "grpc")
-                  if (cfg.path.isNotBlank()) t.put("service_name", cfg.path)
-                  outbound.put("transport", t)
-                }
-                "httpupgrade" -> {
-                  val t = JSONObject().put("type", "httpupgrade")
-                  if (cfg.path.isNotBlank()) t.put("path", cfg.path)
-                  val hdr = cfg.hostHeader.ifBlank { cfg.sni }
-                  if (hdr.isNotBlank()) t.put("host", hdr)
-                  outbound.put("transport", t)
-                }
-              }
-            }
-          }
-          EOF
-          cat > app/src/main/java/com/azis/alltunnel/NetworkProbe.kt <<'EOF'
-          package com.azis.alltunnel
-
-          import java.io.BufferedReader
-          import java.io.InputStreamReader
-          import java.net.InetSocketAddress
-          import java.net.Socket
-          import javax.net.ssl.SSLSocket
-          import javax.net.ssl.SSLSocketFactory
-
-          object NetworkProbe {
-            fun run(cfg: TunnelConfig, log: (String) -> Unit): Boolean {
-              if (cfg.protocol == TunnelProtocol.OPENVPN) {
-                val ok = cfg.ovpnConfig.contains("remote ", ignoreCase = true)
-                log(if (ok) "Config .ovpn valid (baris 'remote' ditemukan)." else "Config .ovpn belum berisi baris 'remote'.")
-                return ok
-              }
-              if (cfg.protocol == TunnelProtocol.SLOWDNS) {
-                val userLabel = if (cfg.dnsUser.isBlank()) "-" else cfg.dnsUser
-                log("SlowDNS menggunakan UDP ke resolver ${cfg.dnsResolver} (NS: ${cfg.dnsNs}, User: $userLabel).")
-                if (cfg.dnsUser.isBlank() || cfg.dnsPass.isBlank()) {
-                  log("Username atau kata sandi SlowDNS belum diisi.")
-                  return false
-                }
-                if (cfg.dnsPubKey.isBlank()) {
-                  log("Peringatan: Public Key DNSTT masih kosong.")
-                }
-                return cfg.dnsNs.isNotBlank() && cfg.dnsResolver.isNotBlank()
-              }
-              if (cfg.protocol == TunnelProtocol.WIREGUARD) {
-                log("WireGuard menggunakan UDP ke ${cfg.host}:${cfg.port}; tes TCP dilewati.")
-                return cfg.host.isNotBlank() && cfg.wgPrivateKey.isNotBlank() && cfg.wgPeerPublicKey.isNotBlank()
-              }
-              if (cfg.host.isBlank()) {
-                log("Host / server kosong.")
-                return false
-              }
-
-              var rawSocket: Socket? = null
-              var tlsSocket: SSLSocket? = null
-              return try {
-                val start = System.currentTimeMillis()
-                log("Menghubungi TCP ${cfg.host}:${cfg.port}...")
-                rawSocket = Socket()
-                rawSocket.connect(InetSocketAddress(cfg.host, cfg.port), 5000)
-                val tcpMs = System.currentTimeMillis() - start
-                log("TCP OK (${tcpMs} ms)")
-
-                val activeSocket: Socket
-                if (cfg.tls || (cfg.protocol == TunnelProtocol.SSH && cfg.sshMode.contains("SSL"))) {
-                  val sniHost = cfg.sni.ifBlank { cfg.host }
-                  log("TLS handshake (SNI: $sniHost)...")
-                  val factory = SSLSocketFactory.getDefault() as SSLSocketFactory
-                  tlsSocket = factory.createSocket(rawSocket, sniHost, cfg.port, true) as SSLSocket
-                  tlsSocket.soTimeout = 5000
-                  tlsSocket.startHandshake()
-                  log("TLS OK (${tlsSocket.session.protocol} / ${tlsSocket.session.cipherSuite})")
-                  activeSocket = tlsSocket
-                } else {
-                  activeSocket = rawSocket
-                }
-
-                if (cfg.protocol == TunnelProtocol.SSH) {
-                  activeSocket.soTimeout = 4000
-                  if (cfg.payload.isNotBlank()) {
-                    val prepared = cfg.payload
-                      .replace("[host]", cfg.host)
-                      .replace("[crlf]", "\r\n")
-                      .replace("[protocol]", "HTTP/1.1")
-                      .replace("\\r\\n", "\r\n")
-                    activeSocket.getOutputStream().write(prepared.toByteArray(Charsets.UTF_8))
-                    activeSocket.getOutputStream().flush()
-                    log("Payload dikirim (${prepared.length} byte).")
-                  }
-                  val reader = BufferedReader(InputStreamReader(activeSocket.getInputStream()))
-                  val firstLine = reader.readLine()
-                  if (!firstLine.isNullOrBlank()) log("Respons server: $firstLine")
-                }
-                true
-              } catch (e: Exception) {
-                log("Tes gagal: ${e.javaClass.simpleName}: ${e.message}")
-                false
-              } finally {
-                try { tlsSocket?.close() } catch (_: Exception) {}
-                try { rawSocket?.close() } catch (_: Exception) {}
-              }
-            }
-          }
-          EOF
           cat > app/src/main/java/com/azis/alltunnel/TunnelService.kt <<'EOF'
           package com.azis.alltunnel
 
@@ -1377,196 +250,85 @@ jobs:
           import io.nekohasekai.libbox.SetupOptions
           import io.nekohasekai.libbox.TunOptions
           import io.nekohasekai.libbox.WIFIState
-          import java.io.File
-          import java.io.FileOutputStream
-          import java.text.SimpleDateFormat
-          import java.util.Date
-          import java.util.Locale
 
           class TunnelService : VpnService(), PlatformInterface {
             private var vpnInterface: ParcelFileDescriptor? = null
             private var boxService: BoxService? = null
 
             override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-              return try {
-                when (intent?.action) {
-                  ACTION_STOP -> {
-                    trace("[STOP] ACTION_STOP diterima")
+              when (intent?.action) {
+                ACTION_STOP -> {
+                  stopTunnel()
+                  return START_NOT_STICKY
+                }
+                ACTION_START -> {
+                  val configJson = intent.getStringExtra(EXTRA_CONFIG_JSON)
+                  if (configJson.isNullOrBlank()) {
+                    emitLog("[ERR] Config JSON kosong.")
                     stopTunnel()
-                    START_NOT_STICKY
+                    return START_NOT_STICKY
                   }
-                  ACTION_START -> {
-                    resetTrace()
-                    trace("Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) | ABI: ${Build.SUPPORTED_ABIS.joinToString(",")}")
-                    trace("[1] onStartCommand ACTION_START")
-
-                    val raw = intent.getStringExtra(EXTRA_CONFIG_JSON)
-                    if (raw.isNullOrBlank()) {
-                      trace("[ERR] Konfigurasi kosong.")
-                      stopTunnel()
-                      return START_NOT_STICKY
-                    }
-
-                    val cfg = try {
-                      TunnelConfig.fromJson(raw)
-                    } catch (e: Throwable) {
-                      traceError("[ERR] Gagal parse config JSON", e)
-                      stopTunnel()
-                      return START_NOT_STICKY
-                    }
-
-                    trace("[2] Config OK: ${cfg.protocol.name} ${cfg.host}:${cfg.port} tls=${cfg.tls} net=${cfg.network}")
-                    isRunning = true
-                    activeProtocol = cfg.protocol.label
-                    emitStatus(true, "Connecting: ${cfg.protocol.label}")
-
-                    trace("[3] startForegroundNotif mulai...")
+                  isRunning = true
+                  emitStatus(true, "Connecting...")
+                  startForegroundNotif("Connecting...")
+                  Thread({
                     try {
-                      startForegroundNotif("ALL TUNNEL - ${cfg.protocol.label}")
-                      trace("[3b] startForegroundNotif OK")
-                    } catch (e: Throwable) {
-                      traceError("[ERR] startForegroundNotif gagal", e)
-                      stopTunnel()
-                      return START_NOT_STICKY
-                    }
-
-                    Thread({
-                      try {
-                        handleConnect(cfg)
-                      } catch (e: Throwable) {
-                        traceError("[ERR] Uncaught di thread handleConnect", e)
-                        stopTunnel()
+                      if (!libboxReady) {
+                        val workDir = getExternalFilesDir(null) ?: filesDir
+                        if (!workDir.exists()) workDir.mkdirs()
+                        val setup = SetupOptions().apply {
+                          basePath = filesDir.path
+                          workingPath = workDir.path
+                          tempPath = cacheDir.path
+                        }
+                        Libbox.setup(setup)
+                        libboxReady = true
+                        emitLog("[OK] Libbox.setup")
                       }
-                    }, "tunnel-connect").start()
-                    START_NOT_STICKY
-                  }
-                  else -> {
-                    trace("[STOP] Intent action kosong/tidak dikenal: ${intent?.action}")
-                    stopTunnel()
-                    START_NOT_STICKY
-                  }
+                      val svc = Libbox.newService(configJson, this)
+                      svc.start()
+                      if (!isRunning) {
+                        try { svc.close() } catch (_: Throwable) {}
+                        return@Thread
+                      }
+                      boxService = svc
+                      emitStatus(true, "Connected (VMess)")
+                      emitLog("[OK] service.start — TUN aktif")
+                    } catch (e: Throwable) {
+                      emitLog("[ERR] ${e.javaClass.simpleName}: ${e.message}")
+                      Log.e("TunnelService", "start error", e)
+                      stopTunnel()
+                    }
+                  }, "vmess-start").start()
+                  return START_NOT_STICKY
                 }
-              } catch (e: Throwable) {
-                traceError("[ERR] onStartCommand exception", e)
-                stopTunnel()
-                START_NOT_STICKY
-              }
-            }
-
-            private fun handleConnect(cfg: TunnelConfig) {
-              trace("=== Mulai sesi ${cfg.protocol.label} ===")
-
-              if (cfg.protocol == TunnelProtocol.SSH ||
-                cfg.protocol == TunnelProtocol.OPENVPN ||
-                cfg.protocol == TunnelProtocol.SLOWDNS
-              ) {
-                trace("[SSH-ISOLATED] Jalur SSH/OpenVPN/SlowDNS dipisahkan dari libbox; gunakan engine terpisah di Tahap 3.")
-                stopTunnel()
-                return
-              }
-
-              trace("[4] NetworkProbe mulai...")
-              try {
-                NetworkProbe.run(cfg) { trace(it) }
-                trace("[4b] NetworkProbe selesai")
-              } catch (e: Throwable) {
-                traceError("[WARN] NetworkProbe error", e)
-              }
-              if (!isRunning) return
-
-              try {
-                if (!libboxReady) {
-                  val workDir = getExternalFilesDir(null) ?: filesDir
-                  if (!workDir.exists()) workDir.mkdirs()
-                  trace("[5] Libbox.setup mulai (base=${filesDir.path}, work=${workDir.path}, temp=${cacheDir.path})")
-                  val setup = SetupOptions().apply {
-                    basePath = filesDir.path
-                    workingPath = workDir.path
-                    tempPath = cacheDir.path
-                  }
-                  Libbox.setup(setup)
-                  libboxReady = true
-                  trace("[5b] Libbox.setup OK")
-                } else {
-                  trace("[5] Libbox sudah siap (skip setup)")
+                else -> {
+                  stopTunnel()
+                  return START_NOT_STICKY
                 }
-
-                val configJson = CoreConfigBuilder.buildSingBoxConfig(cfg)
-                trace("[6] buildSingBoxConfig OK (${configJson.length} char)")
-
-                trace("[7] Libbox.newService mulai...")
-                val service = Libbox.newService(configJson, this)
-                trace("[7b] Libbox.newService OK")
-
-                trace("[8] service.start mulai...")
-                service.start()
-                trace("[8b] service.start OK")
-
-                if (!isRunning) {
-                  try { service.close() } catch (_: Throwable) {}
-                  return
-                }
-                boxService = service
-                emitStatus(true, "Connected: ${cfg.protocol.label}")
-                trace("TUN aktif via libbox.")
-              } catch (e: Throwable) {
-                traceError("[ERR] Gagal start libbox", e)
-                stopTunnel()
               }
             }
 
             override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
-
             override fun autoDetectInterfaceControl(fd: Int) {
-              try {
-                protect(fd)
-              } catch (e: Throwable) {
-                traceError("[WARN] protect($fd) gagal", e)
-              }
+              try { protect(fd) } catch (_: Throwable) {}
             }
 
             override fun openTun(options: TunOptions): Int {
-              trace("[TUN] 1. masuk openTun (bypass options reflection)")
-              return try {
-                val mtu = 1400
-                val autoRoute = true
-                trace("[TUN] 2. pakai mtu=$mtu, autoRoute=$autoRoute")
-
-                val builder = Builder()
-                  .setSession("ALL TUNNEL")
-                  .setMtu(mtu)
-                  .addAddress("172.19.0.1", 30)
-
-                trace("[TUN] 3. addAddress 172.19.0.1/30 OK")
-
-                if (autoRoute) {
-                  builder.addRoute("0.0.0.0", 0)
-                  trace("[TUN] 4. addRoute 0.0.0.0/0 OK")
-                }
-
-                builder.addDnsServer("1.1.1.1")
-                trace("[TUN] 5. addDnsServer 1.1.1.1 OK")
-
-                try {
-                  builder.addDisallowedApplication(packageName)
-                  trace("[TUN] 6. addDisallowedApplication($packageName) OK")
-                } catch (e: Throwable) {
-                  traceError("[TUN] disallow warn", e)
-                }
-
-                trace("[TUN] 7. builder.establish() mulai...")
-                val pfd = builder.establish() ?: throw IllegalStateException("Gagal membuat interface TUN")
-                vpnInterface = pfd
-                trace("[TUN] 7b. builder.establish() OK fd=${pfd.fd}")
-                pfd.fd
-              } catch (e: Throwable) {
-                traceError("[TUN] ERR di openTun", e)
-                throw e
-              }
+              val builder = Builder()
+                .setSession("VMess Minimal")
+                .setMtu(1400)
+                .addAddress("172.19.0.1", 30)
+                .addRoute("0.0.0.0", 0)
+                .addDnsServer("1.1.1.1")
+              try { builder.addDisallowedApplication(packageName) } catch (_: Throwable) {}
+              val pfd = builder.establish() ?: throw IllegalStateException("Gagal membuat TUN")
+              vpnInterface = pfd
+              emitLog("[OK] openTun fd=${pfd.fd}")
+              return pfd.fd
             }
 
             override fun useProcFS(): Boolean = false
-
             override fun findConnectionOwner(
               ipProtocol: Int,
               sourceAddress: String?,
@@ -1574,64 +336,31 @@ jobs:
               destinationAddress: String?,
               destinationPort: Int
             ): Int = -1
-
-            override fun packageNameByUid(uid: Int): String {
-              return try {
-                packageManager.getPackagesForUid(uid)?.firstOrNull() ?: ""
-              } catch (_: Throwable) {
-                ""
-              }
-            }
-
-            override fun uidByPackageName(packageName: String?): Int {
-              if (packageName.isNullOrBlank()) return 0
-              return try {
-                packageManager.getPackageUid(packageName, 0)
-              } catch (_: Throwable) {
-                0
-              }
-            }
-
+            override fun packageNameByUid(uid: Int): String = ""
+            override fun uidByPackageName(packageName: String?): Int = 0
             override fun usePlatformDefaultInterfaceMonitor(): Boolean = true
-
-            override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener?) {
-              trace("[IF] startDefaultInterfaceMonitor dipanggil")
-            }
-
+            override fun startDefaultInterfaceMonitor(listener: InterfaceUpdateListener?) {}
             override fun closeDefaultInterfaceMonitor(listener: InterfaceUpdateListener?) {}
-
             override fun usePlatformInterfaceGetter(): Boolean = true
-
-            override fun getInterfaces(): NetworkInterfaceIterator {
-              return object : NetworkInterfaceIterator {
-                override fun hasNext(): Boolean = false
-                override fun next(): NetworkInterface {
-                  throw NoSuchElementException()
-                }
-              }
+            override fun getInterfaces(): NetworkInterfaceIterator = object : NetworkInterfaceIterator {
+              override fun hasNext(): Boolean = false
+              override fun next(): NetworkInterface = throw NoSuchElementException()
             }
-
             override fun underNetworkExtension(): Boolean = false
-
             override fun includeAllNetworks(): Boolean = false
-
             override fun clearDNSCache() {}
-
             override fun readWIFIState(): WIFIState? = null
-
             override fun sendNotification(notification: io.nekohasekai.libbox.Notification?) {}
-
             override fun writeLog(message: String?) {
-              if (!message.isNullOrBlank()) {
-                trace("[libbox] ${message.trim()}")
-              }
+              if (!message.isNullOrBlank()) emitLog("[libbox] ${message.trim()}")
             }
 
             private fun startForegroundNotif(text: String) {
               val mgr = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
               if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val ch = NotificationChannel(CHANNEL_ID, "ALL TUNNEL Service", NotificationManager.IMPORTANCE_LOW)
-                mgr.createNotificationChannel(ch)
+                mgr.createNotificationChannel(
+                  NotificationChannel(CHANNEL_ID, "VMess Minimal", NotificationManager.IMPORTANCE_LOW)
+                )
               }
               val openIntent = PendingIntent.getActivity(
                 this, 0, Intent(this, MainActivity::class.java),
@@ -1639,12 +368,11 @@ jobs:
               )
               val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_lock_lock)
-                .setContentTitle("ALL TUNNEL")
+                .setContentTitle("VMess Minimal")
                 .setContentText(text)
                 .setOngoing(true)
                 .setContentIntent(openIntent)
                 .build()
-
               if (Build.VERSION.SDK_INT >= 34) {
                 startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
               } else {
@@ -1654,69 +382,19 @@ jobs:
 
             private fun stopTunnel() {
               isRunning = false
-              activeProtocol = ""
-              val service = boxService
-              boxService = null
-              val pfd = vpnInterface
-              vpnInterface = null
+              val svc = boxService; boxService = null
+              val pfd = vpnInterface; vpnInterface = null
               emitStatus(false, "Disconnected")
               Thread({
-                try {
-                  try { service?.close() } catch (_: Throwable) {}
-                  try { pfd?.close() } catch (_: Throwable) {}
-                } finally {
-                  try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Throwable) {}
-                  try { stopSelf() } catch (_: Throwable) {}
-                }
-              }, "tunnel-stop").start()
+                try { svc?.close() } catch (_: Throwable) {}
+                try { pfd?.close() } catch (_: Throwable) {}
+                try { stopForeground(STOP_FOREGROUND_REMOVE) } catch (_: Throwable) {}
+                try { stopSelf() } catch (_: Throwable) {}
+              }, "vmess-stop").start()
             }
 
-            private fun resetTrace() {
-              try {
-                synchronized(traceLock) {
-                  val f = File(filesDir, TRACE_FILE)
-                  FileOutputStream(f, false).use { out ->
-                    out.fd.sync()
-                  }
-                }
-              } catch (_: Throwable) {}
-            }
-
-            private fun trace(message: String) {
-              val line = "[${traceTime()}] $message"
-              try { Log.d("TunnelService", line) } catch (_: Throwable) {}
-              try {
-                synchronized(traceLock) {
-                  val f = File(filesDir, TRACE_FILE)
-                  if (f.exists() && f.length() > 32768L) {
-                    val tail = f.readText(Charsets.UTF_8).takeLast(16000)
-                    f.writeText(tail, Charsets.UTF_8)
-                  }
-                  FileOutputStream(f, true).use { out ->
-                    out.write((line + "\n").toByteArray(Charsets.UTF_8))
-                    out.flush()
-                    out.fd.sync()
-                  }
-                }
-              } catch (_: Throwable) {}
-              try { emitLog(message) } catch (_: Throwable) {}
-            }
-
-            private fun traceError(prefix: String, e: Throwable) {
-              val stack = try { Log.getStackTraceString(e).take(1800) } catch (_: Throwable) { e.message ?: e.javaClass.simpleName }
-              trace("$prefix: ${e.javaClass.simpleName}: ${e.message}\n$stack")
-            }
-
-            private fun traceTime(): String {
-              return try {
-                SimpleDateFormat("HH:mm:ss.SSS", Locale.US).format(Date())
-              } catch (_: Throwable) {
-                "--:--:--"
-              }
-            }
-
-            private fun emitLog(message: String) {
-              sendBroadcast(Intent(ACTION_LOG).setPackage(packageName).putExtra(EXTRA_TEXT, message))
+            private fun emitLog(msg: String) {
+              sendBroadcast(Intent(ACTION_LOG).setPackage(packageName).putExtra(EXTRA_TEXT, msg))
             }
 
             private fun emitStatus(running: Boolean, text: String) {
@@ -1729,22 +407,12 @@ jobs:
             }
 
             override fun onRevoke() {
-              trace("Izin VPN dicabut sistem.")
               stopTunnel()
               super.onRevoke()
             }
 
             override fun onDestroy() {
-              trace("[DESTROY] TunnelService onDestroy")
-              val service = boxService
-              boxService = null
-              val pfd = vpnInterface
-              vpnInterface = null
-              isRunning = false
-              Thread({
-                try { service?.close() } catch (_: Throwable) {}
-                try { pfd?.close() } catch (_: Throwable) {}
-              }, "tunnel-destroy").start()
+              stopTunnel()
               super.onDestroy()
             }
 
@@ -1756,24 +424,19 @@ jobs:
               const val EXTRA_CONFIG_JSON = "config_json"
               const val EXTRA_TEXT = "text"
               const val EXTRA_RUNNING = "running"
-              const val TRACE_FILE = "last_trace.log"
-              const val CRASH_FILE = "last_crash.txt"
-              private const val CHANNEL_ID = "all_tunnel_vpn"
+              private const val CHANNEL_ID = "vmess_min"
               private const val NOTIF_ID = 1001
-              private val traceLock = Any()
-              @Volatile private var libboxReady: Boolean = false
-              @Volatile var isRunning: Boolean = false
-              @Volatile var activeProtocol: String = ""
+              @Volatile private var libboxReady = false
+              @Volatile var isRunning = false
             }
           }
           EOF
+
           cat > app/src/main/java/com/azis/alltunnel/MainActivity.kt <<'EOF'
           package com.azis.alltunnel
 
           import android.Manifest
           import android.content.BroadcastReceiver
-          import android.content.ClipData
-          import android.content.ClipboardManager
           import android.content.Context
           import android.content.Intent
           import android.content.IntentFilter
@@ -1781,26 +444,16 @@ jobs:
           import android.net.VpnService
           import android.os.Build
           import android.os.Bundle
-          import android.text.Editable
-          import android.text.TextWatcher
-          import android.view.View
-          import android.widget.AdapterView
-          import android.widget.ArrayAdapter
           import android.widget.Button
           import android.widget.CheckBox
           import android.widget.EditText
-          import android.widget.LinearLayout
-          import android.widget.Spinner
           import android.widget.TextView
           import android.widget.Toast
           import androidx.activity.result.contract.ActivityResultContracts
-          import androidx.appcompat.app.AlertDialog
           import androidx.appcompat.app.AppCompatActivity
-          import androidx.appcompat.widget.SwitchCompat
           import androidx.core.content.ContextCompat
-          import android.util.Log
-          import java.io.File
-          import java.io.FileOutputStream
+          import org.json.JSONArray
+          import org.json.JSONObject
           import java.text.SimpleDateFormat
           import java.util.Date
           import java.util.Locale
@@ -1808,718 +461,172 @@ jobs:
           class MainActivity : AppCompatActivity() {
             private lateinit var tvStatus: TextView
             private lateinit var tvLog: TextView
-            private lateinit var etUri: EditText
-
-            private lateinit var tvPingBadge: TextView
-            private lateinit var tvPingStats: TextView
-            private lateinit var swAutoPing: SwitchCompat
-            private lateinit var spPingMode: Spinner
-            private lateinit var spPingInterval: Spinner
-            private lateinit var etPingTarget: EditText
-            private lateinit var cbPingLog: CheckBox
-            private lateinit var btnPingReset: Button
-
-            private lateinit var spProtocol: Spinner
-            private lateinit var etProfileName: EditText
-            private lateinit var layoutCommonServer: LinearLayout
-            private lateinit var layoutTlsSni: LinearLayout
             private lateinit var etHost: EditText
             private lateinit var etPort: EditText
+            private lateinit var etUuid: EditText
+            private lateinit var etPath: EditText
             private lateinit var etSni: EditText
             private lateinit var cbTls: CheckBox
-
-            private lateinit var layoutSsh: LinearLayout
-            private lateinit var spSshMode: Spinner
-            private lateinit var etSshUser: EditText
-            private lateinit var etSshPass: EditText
-            private lateinit var etPayload: EditText
-
-            private lateinit var layoutV2ray: LinearLayout
-            private lateinit var etUuid: EditText
-            private lateinit var spNetwork: Spinner
-            private lateinit var etPath: EditText
-            private lateinit var etHostHeader: EditText
-
-            private lateinit var layoutSs: LinearLayout
-            private lateinit var spSsMethod: Spinner
-            private lateinit var etSsPassword: EditText
-
-            private lateinit var layoutWg: LinearLayout
-            private lateinit var etWgPrivateKey: EditText
-            private lateinit var etWgPeerPublicKey: EditText
-            private lateinit var etWgAddress: EditText
-
-            private lateinit var layoutOvpn: LinearLayout
-            private lateinit var etOvpnConfig: EditText
-
-            private lateinit var layoutDns: LinearLayout
-            private lateinit var etDnsNs: EditText
-            private lateinit var etDnsPubKey: EditText
-            private lateinit var etDnsResolver: EditText
-            private lateinit var etDnsUser: EditText
-            private lateinit var etDnsPass: EditText
-
-            private lateinit var layoutProxy: LinearLayout
-            private lateinit var spProxyType: Spinner
-            private lateinit var etProxyUser: EditText
-            private lateinit var etProxyPass: EditText
-
             private lateinit var btnConnect: Button
-            private var pendingConfig: TunnelConfig? = null
-
-            private val autoPingManager = AutoPingManager()
-            private var isPingUiReady = false
-            private var lastPingMode = MODE_HTTP_204
-            private val pingIntervalValues = longArrayOf(1L, 3L, 5L, 10L)
-            private val ovpnRemoteRegex = Regex(
-              "^remote\\s+(\\S+)(?:\\s+(\\d+))?",
-              setOf(RegexOption.MULTILINE, RegexOption.IGNORE_CASE)
-            )
-
+            private var pendingJson: String? = null
             private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
 
-            private val vpnPermLauncher = registerForActivityResult(
+            private val vpnLauncher = registerForActivityResult(
               ActivityResultContracts.StartActivityForResult()
-            ) { result ->
-              if (result.resultCode == RESULT_OK) {
-                pendingConfig?.let { startTunnelService(it) }
+            ) { res ->
+              if (res.resultCode == RESULT_OK) {
+                pendingJson?.let { startVpn(it) }
               } else {
                 appendLog("Izin VPN ditolak.")
               }
             }
 
-            private val notifPermLauncher = registerForActivityResult(
-              ActivityResultContracts.RequestPermission()
-            ) { granted ->
-              if (!granted) appendLog("Izin notifikasi ditolak; status VPN mungkin tidak tampil.")
-            }
-
-            private val statusReceiver = object : BroadcastReceiver() {
+            private val receiver = object : BroadcastReceiver() {
               override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
-                  TunnelService.ACTION_LOG -> {
-                    val msg = intent.getStringExtra(TunnelService.EXTRA_TEXT) ?: return
-                    appendLog(msg)
-                  }
+                  TunnelService.ACTION_LOG -> intent.getStringExtra(TunnelService.EXTRA_TEXT)?.let { appendLog(it) }
                   TunnelService.ACTION_STATUS -> {
                     val running = intent.getBooleanExtra(TunnelService.EXTRA_RUNNING, false)
-                    val text = intent.getStringExtra(TunnelService.EXTRA_TEXT) ?: if (running) "Connected" else "Disconnected"
-                    updateStatusUi(running, text)
+                    val text = intent.getStringExtra(TunnelService.EXTRA_TEXT) ?: "Disconnected"
+                    updateStatus(running, text)
                   }
-                }
-              }
-            }
-
-            private val targetWatcher = object : TextWatcher {
-              override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-              override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-              override fun afterTextChanged(s: Editable?) {
-                if (isPingUiReady) {
-                  syncAutoPingTarget()
-                  saveAutoPingPrefs()
                 }
               }
             }
 
             override fun onCreate(savedInstanceState: Bundle?) {
-              installCrashHandler()
               super.onCreate(savedInstanceState)
               setContentView(R.layout.activity_main)
-              bindViews()
-              setupSpinners()
-              setupButtons()
-              restoreLastProtocol()
-              setupAutoPing()
-              loadLastDiagnostics()
+              tvStatus = findViewById(R.id.tvStatus)
+              tvLog = findViewById(R.id.tvLog)
+              etHost = findViewById(R.id.etHost)
+              etPort = findViewById(R.id.etPort)
+              etUuid = findViewById(R.id.etUuid)
+              etPath = findViewById(R.id.etPath)
+              etSni = findViewById(R.id.etSni)
+              cbTls = findViewById(R.id.cbTls)
+              btnConnect = findViewById(R.id.btnConnect)
+
+              loadPrefs()
+
+              findViewById<Button>(R.id.btnClear).setOnClickListener { tvLog.text = "" }
+              btnConnect.setOnClickListener {
+                if (TunnelService.isRunning) {
+                  startService(Intent(this, TunnelService::class.java).setAction(TunnelService.ACTION_STOP))
+                  return@setOnClickListener
+                }
+                val host = etHost.text.toString().trim()
+                val port = etPort.text.toString().trim().toIntOrNull() ?: 443
+                val uuid = etUuid.text.toString().trim()
+                val path = etPath.text.toString().trim()
+                val sni = etSni.text.toString().trim().ifBlank { host }
+                val tls = cbTls.isChecked
+                if (host.isBlank() || uuid.isBlank()) {
+                  Toast.makeText(this, "Host dan UUID wajib diisi", Toast.LENGTH_SHORT).show()
+                  return@setOnClickListener
+                }
+                savePrefs(host, port, uuid, path, etSni.text.toString().trim(), tls)
+                val json = buildVmessJson(host, port, uuid, path, sni, tls)
+                pendingJson = json
+                val prep = VpnService.prepare(this)
+                if (prep != null) vpnLauncher.launch(prep) else startVpn(json)
+              }
+
               if (Build.VERSION.SDK_INT >= 33 &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
               ) {
-                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 10)
               }
             }
 
             override fun onStart() {
               super.onStart()
-              val filter = IntentFilter().apply {
+              val f = IntentFilter().apply {
                 addAction(TunnelService.ACTION_LOG)
                 addAction(TunnelService.ACTION_STATUS)
               }
-              ContextCompat.registerReceiver(this, statusReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-              if (isPingUiReady && swAutoPing.isChecked) {
-                startAutoPing()
-              }
-            }
-
-            override fun onResume() {
-              super.onResume()
-              val running = TunnelService.isRunning
-              val label = if (running) "Running: ${TunnelService.activeProtocol}" else "Disconnected"
-              updateStatusUi(running, label)
+              ContextCompat.registerReceiver(this, receiver, f, ContextCompat.RECEIVER_NOT_EXPORTED)
             }
 
             override fun onStop() {
-              autoPingManager.stop()
-              try { unregisterReceiver(statusReceiver) } catch (_: Exception) {}
+              try { unregisterReceiver(receiver) } catch (_: Throwable) {}
               super.onStop()
             }
 
-            override fun onDestroy() {
-              autoPingManager.shutdown()
-              super.onDestroy()
+            private fun startVpn(json: String) {
+              val i = Intent(this, TunnelService::class.java).apply {
+                action = TunnelService.ACTION_START
+                putExtra(TunnelService.EXTRA_CONFIG_JSON, json)
+              }
+              ContextCompat.startForegroundService(this, i)
             }
 
-            private fun bindViews() {
-              tvStatus = findViewById(R.id.tvStatus)
-              tvLog = findViewById(R.id.tvLog)
-              etUri = findViewById(R.id.etUri)
-
-              tvPingBadge = findViewById(R.id.tvPingBadge)
-              tvPingStats = findViewById(R.id.tvPingStats)
-              swAutoPing = findViewById(R.id.swAutoPing)
-              spPingMode = findViewById(R.id.spPingMode)
-              spPingInterval = findViewById(R.id.spPingInterval)
-              etPingTarget = findViewById(R.id.etPingTarget)
-              cbPingLog = findViewById(R.id.cbPingLog)
-              btnPingReset = findViewById(R.id.btnPingReset)
-
-              spProtocol = findViewById(R.id.spProtocol)
-              etProfileName = findViewById(R.id.etProfileName)
-              layoutCommonServer = findViewById(R.id.layoutCommonServer)
-              layoutTlsSni = findViewById(R.id.layoutTlsSni)
-              etHost = findViewById(R.id.etHost)
-              etPort = findViewById(R.id.etPort)
-              etSni = findViewById(R.id.etSni)
-              cbTls = findViewById(R.id.cbTls)
-
-              layoutSsh = findViewById(R.id.layoutSsh)
-              spSshMode = findViewById(R.id.spSshMode)
-              etSshUser = findViewById(R.id.etSshUser)
-              etSshPass = findViewById(R.id.etSshPass)
-              etPayload = findViewById(R.id.etPayload)
-
-              layoutV2ray = findViewById(R.id.layoutV2ray)
-              etUuid = findViewById(R.id.etUuid)
-              spNetwork = findViewById(R.id.spNetwork)
-              etPath = findViewById(R.id.etPath)
-              etHostHeader = findViewById(R.id.etHostHeader)
-
-              layoutSs = findViewById(R.id.layoutSs)
-              spSsMethod = findViewById(R.id.spSsMethod)
-              etSsPassword = findViewById(R.id.etSsPassword)
-
-              layoutWg = findViewById(R.id.layoutWg)
-              etWgPrivateKey = findViewById(R.id.etWgPrivateKey)
-              etWgPeerPublicKey = findViewById(R.id.etWgPeerPublicKey)
-              etWgAddress = findViewById(R.id.etWgAddress)
-
-              layoutOvpn = findViewById(R.id.layoutOvpn)
-              etOvpnConfig = findViewById(R.id.etOvpnConfig)
-
-              layoutDns = findViewById(R.id.layoutDns)
-              etDnsNs = findViewById(R.id.etDnsNs)
-              etDnsPubKey = findViewById(R.id.etDnsPubKey)
-              etDnsResolver = findViewById(R.id.etDnsResolver)
-              etDnsUser = findViewById(R.id.etDnsUser)
-              etDnsPass = findViewById(R.id.etDnsPass)
-
-              layoutProxy = findViewById(R.id.layoutProxy)
-              spProxyType = findViewById(R.id.spProxyType)
-              etProxyUser = findViewById(R.id.etProxyUser)
-              etProxyPass = findViewById(R.id.etProxyPass)
-
-              btnConnect = findViewById(R.id.btnConnect)
-            }
-
-            private fun setupSpinners() {
-              spProtocol.adapter = makeAdapter(TunnelProtocol.values().map { it.label }.toTypedArray())
-              spSshMode.adapter = makeAdapter(arrayOf("Direct", "SSL / TLS", "WebSocket", "SSL + WebSocket"))
-              spNetwork.adapter = makeAdapter(arrayOf("ws", "tcp", "grpc", "httpupgrade"))
-              spSsMethod.adapter = makeAdapter(arrayOf(
-                "aes-256-gcm",
-                "aes-128-gcm",
-                "chacha20-ietf-poly1305",
-                "2022-blake3-aes-128-gcm",
-                "2022-blake3-aes-256-gcm"
-              ))
-              spProxyType.adapter = makeAdapter(arrayOf("SOCKS5", "HTTP"))
-              spPingMode.adapter = makeAdapter(arrayOf("TCP Server Aktif", "TCP Target", "HTTP 204"))
-              spPingInterval.adapter = makeAdapter(arrayOf("1 detik", "3 detik", "5 detik", "10 detik"))
-
-              spProtocol.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                  updateProtocolVisibility(TunnelProtocol.values()[position])
-                  if (isPingUiReady) syncAutoPingTarget()
+            private fun buildVmessJson(host: String, port: Int, uuid: String, path: String, sni: String, tls: Boolean): String {
+              val outbound = JSONObject().apply {
+                put("type", "vmess")
+                put("tag", "proxy")
+                put("server", host)
+                put("server_port", port)
+                put("uuid", uuid)
+                put("security", "auto")
+                if (tls) {
+                  put("tls", JSONObject().apply {
+                    put("enabled", true)
+                    put("insecure", true)
+                    put("server_name", sni)
+                  })
                 }
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
-              }
-            }
-
-            private fun setupAutoPing() {
-              val p = prefs()
-              val savedMode = p.getInt("ping_mode", MODE_HTTP_204).coerceIn(0, 2)
-              val savedIntervalIdx = p.getInt("ping_interval_idx", 1).coerceIn(0, pingIntervalValues.lastIndex)
-              val defaultTarget = if (savedMode == MODE_HTTP_204) AutoPingManager.DEFAULT_HTTP_TARGET else AutoPingManager.DEFAULT_TCP_TARGET
-              val savedTarget = p.getString("ping_target", defaultTarget) ?: defaultTarget
-              val savedLog = p.getBoolean("ping_log", false)
-              val savedEnabled = p.getBoolean("ping_enabled", false)
-
-              lastPingMode = savedMode
-              spPingMode.setSelection(savedMode)
-              spPingInterval.setSelection(savedIntervalIdx)
-              etPingTarget.setText(savedTarget)
-              cbPingLog.isChecked = savedLog
-              swAutoPing.isChecked = savedEnabled
-              updatePingTargetVisibility(savedMode)
-              syncAutoPingTarget()
-              isPingUiReady = true
-
-              etPingTarget.addTextChangedListener(targetWatcher)
-              etHost.addTextChangedListener(targetWatcher)
-              etPort.addTextChangedListener(targetWatcher)
-              etDnsResolver.addTextChangedListener(targetWatcher)
-              etOvpnConfig.addTextChangedListener(targetWatcher)
-
-              spPingMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                  if (position == lastPingMode) return
-                  lastPingMode = position
-                  updatePingTargetVisibility(position)
-                  val currentText = etPingTarget.text.toString().trim()
-                  if (position == MODE_HTTP_204 && !currentText.startsWith("http", true)) {
-                    etPingTarget.setText(AutoPingManager.DEFAULT_HTTP_TARGET)
-                  } else if (position == MODE_TCP_TARGET && (currentText.isEmpty() || currentText.startsWith("http", true))) {
-                    etPingTarget.setText(AutoPingManager.DEFAULT_TCP_TARGET)
-                  }
-                  autoPingManager.resetStats()
-                  syncAutoPingTarget()
-                  saveAutoPingPrefs()
-                  if (swAutoPing.isChecked) startAutoPing()
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
-              }
-
-              spPingInterval.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-                override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                  saveAutoPingPrefs()
-                  if (swAutoPing.isChecked) startAutoPing()
-                }
-                override fun onNothingSelected(parent: AdapterView<*>?) {}
-              }
-
-              cbPingLog.setOnCheckedChangeListener { _, _ -> saveAutoPingPrefs() }
-
-              btnPingReset.setOnClickListener {
-                autoPingManager.resetStats()
-                tvPingStats.text = "Avg: - | Min/Max: - | Loss: 0% (0/0)"
-                if (!swAutoPing.isChecked) {
-                  setPingBadge("Ping: OFF", 0xFF374151.toInt(), 0xFFE5E7EB.toInt())
-                }
-                appendLog("Statistik ping direset.")
-              }
-
-              swAutoPing.setOnCheckedChangeListener { _, isChecked ->
-                saveAutoPingPrefs()
-                if (isChecked) {
-                  autoPingManager.resetStats()
-                  syncAutoPingTarget()
-                  startAutoPing()
-                  appendLog("Auto Ping real-time diaktifkan (${spPingMode.selectedItem}, ${spPingInterval.selectedItem}).")
-                } else {
-                  autoPingManager.stop()
-                  setPingBadge("Ping: OFF", 0xFF374151.toInt(), 0xFFE5E7EB.toInt())
-                  appendLog("Auto Ping real-time dimatikan.")
-                }
-              }
-            }
-
-            private fun updatePingTargetVisibility(mode: Int) {
-              etPingTarget.visibility = if (mode == MODE_TCP_ACTIVE) View.GONE else View.VISIBLE
-              if (mode == MODE_HTTP_204) {
-                etPingTarget.hint = "Target URL (contoh: http://connectivitycheck.gstatic.com/generate_204)"
-              } else if (mode == MODE_TCP_TARGET) {
-                etPingTarget.hint = "Target host:port (contoh: 1.1.1.1:443)"
-              }
-            }
-
-            private fun syncAutoPingTarget() {
-              val mode = spPingMode.selectedItemPosition
-              val pt = when (mode) {
-                MODE_HTTP_204 -> PingTarget(true, etPingTarget.text.toString().trim())
-                MODE_TCP_TARGET -> PingTarget(false, etPingTarget.text.toString().trim())
-                else -> PingTarget(false, resolveActiveServerTarget())
-              }
-              autoPingManager.activeTarget = pt
-            }
-
-            private fun resolveActiveServerTarget(): String {
-              return when (selectedProtocol()) {
-                TunnelProtocol.SLOWDNS -> etDnsResolver.text.toString().trim().ifBlank { "1.1.1.1:53" }
-                TunnelProtocol.OPENVPN -> {
-                  val match = ovpnRemoteRegex.find(etOvpnConfig.text.toString())
-                  if (match != null) {
-                    val h = match.groupValues[1]
-                    val prt = match.groupValues.getOrNull(2)?.ifBlank { "1194" } ?: "1194"
-                    "$h:$prt"
-                  } else {
-                    ""
-                  }
-                }
-                else -> {
-                  val h = etHost.text.toString().trim()
-                  val prt = etPort.text.toString().trim().toIntOrNull() ?: 443
-                  if (h.isBlank()) "" else "$h:$prt"
-                }
-              }
-            }
-
-            private fun startAutoPing() {
-              val idx = spPingInterval.selectedItemPosition.coerceIn(0, pingIntervalValues.lastIndex)
-              val intervalSec = pingIntervalValues[idx]
-              syncAutoPingTarget()
-              setPingBadge("Ping: ...", 0xFF1E40AF.toInt(), 0xFFDBEAFE.toInt())
-              autoPingManager.start(intervalSec) { res ->
-                runOnUiThread {
-                  if (isDestroyed || isFinishing || !swAutoPing.isChecked) return@runOnUiThread
-                  renderPingResult(res)
-                }
-              }
-            }
-
-            private fun renderPingResult(r: PingResult) {
-              if (r.skipped) {
-                setPingBadge("Ping: N/A", 0xFF92400E.toInt(), 0xFFFEF3C7.toInt())
-                tvPingStats.text = r.error ?: "Target belum diisi"
-                return
-              }
-
-              if (r.ok) {
-                val (fg, bg) = when {
-                  r.latencyMs < 100L -> 0xFF065F46.toInt() to 0xFFD1FAE5.toInt()
-                  r.latencyMs < 300L -> 0xFF92400E.toInt() to 0xFFFEF3C7.toInt()
-                  else -> 0xFF9A3412.toInt() to 0xFFFFEDD5.toInt()
-                }
-                setPingBadge("Ping: ${r.latencyMs} ms", fg, bg)
-              } else {
-                setPingBadge("Ping: TIMEOUT", 0xFF991B1B.toInt(), 0xFFFEE2E2.toInt())
-              }
-
-              val hasOk = r.sent > r.failed
-              val minMax = if (hasOk) "${r.minMs}/${r.maxMs} ms" else "-"
-              val avgTxt = if (hasOk) "${r.avgMs} ms" else "-"
-              val errPart = if (!r.ok && !r.error.isNullOrBlank()) " • ${r.error}" else ""
-              tvPingStats.text = "Avg: $avgTxt | Min/Max: $minMax | Loss: ${r.lossPct}% (${r.failed}/${r.sent})$errPart"
-
-              if (cbPingLog.isChecked) {
-                if (r.ok) {
-                  appendLog("Ping OK ${r.latencyMs} ms (${r.target})")
-                } else {
-                  appendLog("Ping TIMEOUT (${r.target}): ${r.error ?: "gagal"}")
-                }
-              }
-            }
-
-            private fun setPingBadge(text: String, fgColor: Int, bgColor: Int) {
-              tvPingBadge.text = text
-              tvPingBadge.setTextColor(fgColor)
-              tvPingBadge.setBackgroundColor(bgColor)
-            }
-
-            private fun saveAutoPingPrefs() {
-              prefs().edit()
-                .putBoolean("ping_enabled", swAutoPing.isChecked)
-                .putInt("ping_mode", spPingMode.selectedItemPosition)
-                .putInt("ping_interval_idx", spPingInterval.selectedItemPosition)
-                .putString("ping_target", etPingTarget.text.toString().trim())
-                .putBoolean("ping_log", cbPingLog.isChecked)
-                .apply()
-            }
-
-            private fun makeAdapter(items: Array<String>): ArrayAdapter<String> {
-              return ArrayAdapter(this, android.R.layout.simple_spinner_item, items).apply {
-                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-              }
-            }
-
-            private fun updateProtocolVisibility(p: TunnelProtocol) {
-              val showServer = p != TunnelProtocol.OPENVPN && p != TunnelProtocol.SLOWDNS
-              val showTls = p == TunnelProtocol.SSH || p == TunnelProtocol.VMESS ||
-                p == TunnelProtocol.VLESS || p == TunnelProtocol.TROJAN || p == TunnelProtocol.PROXY
-
-              layoutCommonServer.visibility = if (showServer) View.VISIBLE else View.GONE
-              layoutTlsSni.visibility = if (showTls) View.VISIBLE else View.GONE
-              layoutSsh.visibility = if (p == TunnelProtocol.SSH) View.VISIBLE else View.GONE
-              layoutV2ray.visibility = if (p == TunnelProtocol.VMESS || p == TunnelProtocol.VLESS || p == TunnelProtocol.TROJAN) View.VISIBLE else View.GONE
-              layoutSs.visibility = if (p == TunnelProtocol.SHADOWSOCKS) View.VISIBLE else View.GONE
-              layoutWg.visibility = if (p == TunnelProtocol.WIREGUARD) View.VISIBLE else View.GONE
-              layoutOvpn.visibility = if (p == TunnelProtocol.OPENVPN) View.VISIBLE else View.GONE
-              layoutDns.visibility = if (p == TunnelProtocol.SLOWDNS) View.VISIBLE else View.GONE
-              layoutProxy.visibility = if (p == TunnelProtocol.PROXY) View.VISIBLE else View.GONE
-            }
-
-            private fun setupButtons() {
-              findViewById<Button>(R.id.btnPaste).setOnClickListener {
-                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                val text = cm.primaryClip?.getItemAt(0)?.text?.toString() ?: ""
-                if (text.isBlank()) {
-                  toast("Clipboard kosong.")
-                } else {
-                  etUri.setText(text)
-                  appendLog("URI ditempel dari clipboard.")
+                if (path.isNotBlank()) {
+                  put("transport", JSONObject().apply {
+                    put("type", "ws")
+                    put("path", path)
+                    put("headers", JSONObject().put("Host", sni))
+                  })
                 }
               }
 
-              findViewById<Button>(R.id.btnImport).setOnClickListener {
-                val parsed = UriParser.parse(etUri.text.toString())
-                if (parsed == null) {
-                  toast("Format URI tidak dikenali.")
-                  appendLog("Gagal parse URI. Didukung: vmess://, vless://, trojan://, ss://, socks://, http://")
-                } else {
-                  applyConfigToForm(parsed)
-                  saveProfile(parsed)
-                  appendLog("Berhasil import ${parsed.protocol.label}: ${parsed.host}:${parsed.port}")
+              val dns = JSONObject().apply {
+                put("servers", JSONArray()
+                  .put(JSONObject().put("tag", "dns-direct").put("address", "1.1.1.1").put("detour", "direct")))
+                put("strategy", "ipv4_only")
+              }
+
+              val inbounds = JSONArray().put(
+                JSONObject().apply {
+                  put("type", "tun")
+                  put("tag", "tun-in")
+                  put("address", JSONArray().put("172.19.0.1/30"))
+                  put("auto_route", true)
+                  put("strict_route", true)
                 }
-              }
-
-              findViewById<Button>(R.id.btnSave).setOnClickListener {
-                val cfg = readConfigFromForm()
-                saveProfile(cfg)
-                appendLog("Profil ${cfg.protocol.label} disimpan.")
-                toast("Profil tersimpan.")
-              }
-
-              findViewById<Button>(R.id.btnLoad).setOnClickListener {
-                val proto = selectedProtocol()
-                val raw = prefs().getString("profile_${proto.name}", null)
-                if (raw == null) {
-                  toast("Belum ada profil tersimpan untuk ${proto.label}.")
-                } else {
-                  applyConfigToForm(TunnelConfig.fromJson(raw))
-                  appendLog("Profil ${proto.label} dimuat.")
-                }
-              }
-
-              findViewById<Button>(R.id.btnTest).setOnClickListener {
-                val cfg = readConfigFromForm()
-                appendLog("Menjalankan tes ${cfg.protocol.label}...")
-                Thread {
-                  NetworkProbe.run(cfg) { msg -> runOnUiThread { appendLog(msg) } }
-                }.start()
-              }
-
-              findViewById<Button>(R.id.btnGenerateConfig).setOnClickListener {
-                val cfg = readConfigFromForm()
-                val json = CoreConfigBuilder.buildSingBoxConfig(cfg)
-                AlertDialog.Builder(this)
-                  .setTitle("JSON Core (${cfg.protocol.name})")
-                  .setMessage(json)
-                  .setPositiveButton("Salin") { _, _ ->
-                    val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("all_tunnel_config", json))
-                    toast("JSON disalin ke clipboard.")
-                  }
-                  .setNegativeButton("Tutup", null)
-                  .show()
-              }
-
-              findViewById<Button>(R.id.btnClearLog).setOnClickListener {
-                tvLog.text = ""
-                try { File(filesDir, TunnelService.CRASH_FILE).delete() } catch (_: Throwable) {}
-                try { File(filesDir, TunnelService.TRACE_FILE).delete() } catch (_: Throwable) {}
-              }
-
-              btnConnect.setOnClickListener {
-                try {
-                  if (TunnelService.isRunning) {
-                    startService(Intent(this, TunnelService::class.java).setAction(TunnelService.ACTION_STOP))
-                    return@setOnClickListener
-                  }
-                  val cfg = readConfigFromForm()
-                  if (!validateConfig(cfg)) return@setOnClickListener
-                  saveProfile(cfg)
-                  pendingConfig = cfg
-                  appendLog("[UI] Meminta izin/start VPN (${cfg.protocol.label})...")
-                  val prepare = VpnService.prepare(this)
-                  if (prepare != null) {
-                    vpnPermLauncher.launch(prepare)
-                  } else {
-                    startTunnelService(cfg)
-                  }
-                } catch (e: Throwable) {
-                  val stack = Log.getStackTraceString(e).take(1200)
-                  appendLog("[UI ERR] ${e.javaClass.simpleName}: ${e.message}\n$stack")
-                }
-              }
-            }
-
-            private fun validateConfig(cfg: TunnelConfig): Boolean {
-              return when (cfg.protocol) {
-                TunnelProtocol.OPENVPN -> if (cfg.ovpnConfig.isBlank()) { toast("Isi config .ovpn terlebih dahulu."); false } else true
-                TunnelProtocol.SLOWDNS -> when {
-                  cfg.dnsNs.isBlank() -> { toast("Isi Nameserver NS terlebih dahulu."); false }
-                  cfg.dnsUser.isBlank() -> { toast("Isi Username SlowDNS terlebih dahulu."); false }
-                  cfg.dnsPass.isBlank() -> { toast("Isi Kata Sandi SlowDNS terlebih dahulu."); false }
-                  else -> true
-                }
-                else -> if (cfg.host.isBlank()) { toast("Isi Host / Server terlebih dahulu."); false } else true
-              }
-            }
-
-            private fun startTunnelService(cfg: TunnelConfig) {
-              try {
-                val intent = Intent(this, TunnelService::class.java).apply {
-                  action = TunnelService.ACTION_START
-                  putExtra(TunnelService.EXTRA_CONFIG_JSON, cfg.toJson())
-                }
-                ContextCompat.startForegroundService(this, intent)
-              } catch (e: Throwable) {
-                val stack = Log.getStackTraceString(e).take(1200)
-                appendLog("[START ERR] ${e.javaClass.simpleName}: ${e.message}\n$stack")
-              }
-            }
-
-            private fun installCrashHandler() {
-              if (crashHandlerInstalled) return
-              crashHandlerInstalled = true
-              val prev = Thread.getDefaultUncaughtExceptionHandler()
-              Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-                try {
-                  val f = File(filesDir, TunnelService.CRASH_FILE)
-                  val text = "Thread: ${thread.name}\n" +
-                    "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})\n" +
-                    Log.getStackTraceString(throwable)
-                  FileOutputStream(f, false).use { out ->
-                    out.write(text.toByteArray(Charsets.UTF_8))
-                    out.flush()
-                    out.fd.sync()
-                  }
-                } catch (_: Throwable) {}
-                prev?.uncaughtException(thread, throwable)
-              }
-            }
-
-            private fun loadLastDiagnostics() {
-              val sb = StringBuilder()
-              try {
-                val crashFile = File(filesDir, TunnelService.CRASH_FILE)
-                if (crashFile.exists() && crashFile.length() > 0L) {
-                  sb.append("=== CRASH TERAKHIR (JAVA/KOTLIN) ===\n")
-                  sb.append(crashFile.readText(Charsets.UTF_8).take(2500)).append("\n")
-                }
-              } catch (_: Throwable) {}
-              try {
-                val traceFile = File(filesDir, TunnelService.TRACE_FILE)
-                if (traceFile.exists() && traceFile.length() > 0L) {
-                  sb.append("=== TRACE SESI TERAKHIR ===\n")
-                  sb.append(traceFile.readText(Charsets.UTF_8).takeLast(3000)).append("\n")
-                }
-              } catch (_: Throwable) {}
-              if (sb.isNotEmpty()) {
-                tvLog.text = sb.toString().trim()
-              }
-            }
-
-            private fun selectedProtocol(): TunnelProtocol {
-              return TunnelProtocol.values()[spProtocol.selectedItemPosition]
-            }
-
-            private fun readConfigFromForm(): TunnelConfig {
-              return TunnelConfig(
-                protocol = selectedProtocol(),
-                profileName = etProfileName.text.toString().trim(),
-                host = etHost.text.toString().trim(),
-                port = etPort.text.toString().trim().toIntOrNull() ?: 443,
-                sni = etSni.text.toString().trim(),
-                tls = cbTls.isChecked,
-                sshMode = spSshMode.selectedItem?.toString() ?: "Direct",
-                sshUser = etSshUser.text.toString().trim(),
-                sshPass = etSshPass.text.toString(),
-                payload = etPayload.text.toString(),
-                uuid = etUuid.text.toString().trim(),
-                network = spNetwork.selectedItem?.toString() ?: "ws",
-                path = etPath.text.toString().trim(),
-                hostHeader = etHostHeader.text.toString().trim(),
-                ssMethod = spSsMethod.selectedItem?.toString() ?: "aes-256-gcm",
-                ssPassword = etSsPassword.text.toString(),
-                wgPrivateKey = etWgPrivateKey.text.toString().trim(),
-                wgPeerPublicKey = etWgPeerPublicKey.text.toString().trim(),
-                wgAddress = etWgAddress.text.toString().trim().ifBlank { "10.0.0.2/32" },
-                ovpnConfig = etOvpnConfig.text.toString(),
-                dnsNs = etDnsNs.text.toString().trim(),
-                dnsPubKey = etDnsPubKey.text.toString().trim(),
-                dnsResolver = etDnsResolver.text.toString().trim().ifBlank { "1.1.1.1:53" },
-                dnsUser = etDnsUser.text.toString().trim(),
-                dnsPass = etDnsPass.text.toString(),
-                proxyType = spProxyType.selectedItem?.toString() ?: "SOCKS5",
-                proxyUser = etProxyUser.text.toString().trim(),
-                proxyPass = etProxyPass.text.toString()
               )
-            }
 
-            private fun applyConfigToForm(cfg: TunnelConfig) {
-              spProtocol.setSelection(cfg.protocol.ordinal)
-              updateProtocolVisibility(cfg.protocol)
-              etProfileName.setText(cfg.profileName)
-              etHost.setText(cfg.host)
-              etPort.setText(cfg.port.toString())
-              etSni.setText(cfg.sni)
-              cbTls.isChecked = cfg.tls
-              selectSpinnerItem(spSshMode, cfg.sshMode)
-              etSshUser.setText(cfg.sshUser)
-              etSshPass.setText(cfg.sshPass)
-              etPayload.setText(cfg.payload)
-              etUuid.setText(cfg.uuid)
-              selectSpinnerItem(spNetwork, cfg.network)
-              etPath.setText(cfg.path)
-              etHostHeader.setText(cfg.hostHeader)
-              selectSpinnerItem(spSsMethod, cfg.ssMethod)
-              etSsPassword.setText(cfg.ssPassword)
-              etWgPrivateKey.setText(cfg.wgPrivateKey)
-              etWgPeerPublicKey.setText(cfg.wgPeerPublicKey)
-              etWgAddress.setText(cfg.wgAddress)
-              etOvpnConfig.setText(cfg.ovpnConfig)
-              etDnsNs.setText(cfg.dnsNs)
-              etDnsPubKey.setText(cfg.dnsPubKey)
-              etDnsResolver.setText(cfg.dnsResolver)
-              etDnsUser.setText(cfg.dnsUser)
-              etDnsPass.setText(cfg.dnsPass)
-              selectSpinnerItem(spProxyType, cfg.proxyType)
-              etProxyUser.setText(cfg.proxyUser)
-              etProxyPass.setText(cfg.proxyPass)
-              if (isPingUiReady) syncAutoPingTarget()
-            }
+              val outbounds = JSONArray()
+                .put(outbound)
+                .put(JSONObject().put("type", "direct").put("tag", "direct"))
+                .put(JSONObject().put("type", "dns").put("tag", "dns-out"))
 
-            private fun selectSpinnerItem(sp: Spinner, value: String) {
-              for (i in 0 until sp.count) {
-                if (sp.getItemAtPosition(i).toString().equals(value, ignoreCase = true)) {
-                  sp.setSelection(i)
-                  return
-                }
+              val route = JSONObject().apply {
+                put("auto_detect_interface", true)
+                put("rules", JSONArray().put(JSONObject().put("protocol", "dns").put("outbound", "dns-out")))
+                put("final", "proxy")
               }
+
+              return JSONObject().apply {
+                put("log", JSONObject().put("level", "info"))
+                put("dns", dns)
+                put("inbounds", inbounds)
+                put("outbounds", outbounds)
+                put("route", route)
+              }.toString(2)
             }
 
-            private fun prefs() = getSharedPreferences("all_tunnel_prefs", MODE_PRIVATE)
-
-            private fun saveProfile(cfg: TunnelConfig) {
-              prefs().edit()
-                .putString("last_protocol", cfg.protocol.name)
-                .putString("profile_${cfg.protocol.name}", cfg.toJson())
-                .apply()
-            }
-
-            private fun restoreLastProtocol() {
-              val last = prefs().getString("last_protocol", null) ?: return
-              val proto = TunnelProtocol.values().firstOrNull { it.name == last } ?: return
-              val raw = prefs().getString("profile_${proto.name}", null)
-              if (raw != null) applyConfigToForm(TunnelConfig.fromJson(raw))
-              else spProtocol.setSelection(proto.ordinal)
-            }
-
-            private fun updateStatusUi(running: Boolean, text: String) {
+            private fun updateStatus(running: Boolean, text: String) {
               tvStatus.text = "Status: $text"
               if (running) {
                 tvStatus.setTextColor(0xFF065F46.toInt())
                 tvStatus.setBackgroundColor(0xFFD1FAE5.toInt())
-                btnConnect.text = "DISCONNECT"
+                btnConnect.text = "STOP"
               } else {
                 tvStatus.setTextColor(0xFF991B1B.toInt())
                 tvStatus.setBackgroundColor(0xFFFEE2E2.toInt())
@@ -2528,27 +635,40 @@ jobs:
             }
 
             private fun appendLog(msg: String) {
-              val ts = timeFmt.format(Date())
-              val line = "[$ts] $msg"
-              val current = tvLog.text.toString()
-              val updated = if (current.isBlank()) line else "$current\n$line"
-              tvLog.text = if (updated.length > 6000) updated.takeLast(6000) else updated
+              val cur = tvLog.text.toString()
+              val line = "[${timeFmt.format(Date())}] $msg"
+              val next = if (cur.isBlank()) line else "$cur
+$line"
+              tvLog.text = if (next.length > 5000) next.takeLast(5000) else next
             }
 
-            private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-
-            companion object {
-              private const val MODE_TCP_ACTIVE = 0
-              @Volatile private var crashHandlerInstalled = false
-              private const val MODE_TCP_TARGET = 1
-              private const val MODE_HTTP_204 = 2
+            private fun prefs() = getSharedPreferences("vmess_min", MODE_PRIVATE)
+            private fun savePrefs(host: String, port: Int, uuid: String, path: String, sni: String, tls: Boolean) {
+              prefs().edit()
+                .putString("host", host)
+                .putInt("port", port)
+                .putString("uuid", uuid)
+                .putString("path", path)
+                .putString("sni", sni)
+                .putBoolean("tls", tls)
+                .apply()
+            }
+            private fun loadPrefs() {
+              val p = prefs()
+              etHost.setText(p.getString("host", ""))
+              etPort.setText(p.getInt("port", 443).toString())
+              etUuid.setText(p.getString("uuid", ""))
+              etPath.setText(p.getString("path", "/vmess-ws"))
+              etSni.setText(p.getString("sni", ""))
+              cbTls.isChecked = p.getBoolean("tls", true)
             }
           }
           EOF
+
           gradle wrapper --gradle-version 8.7
       - name: Build APK
         run: ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: ALL-TUNNEL-APK
+          name: VMESS-MINIMAL-APK
           path: app/build/outputs/apk/debug/app-debug.apk
