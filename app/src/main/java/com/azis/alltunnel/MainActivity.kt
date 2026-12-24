@@ -30,6 +30,7 @@ class MainActivity : AppCompatActivity() {
   private lateinit var etPort: EditText
   private lateinit var etUuid: EditText
   private lateinit var etPath: EditText
+  private lateinit var etHostHeader: EditText
   private lateinit var etSni: EditText
   private lateinit var cbTls: CheckBox
   private lateinit var btnConnect: Button
@@ -68,6 +69,7 @@ class MainActivity : AppCompatActivity() {
     etPort = findViewById(R.id.etPort)
     etUuid = findViewById(R.id.etUuid)
     etPath = findViewById(R.id.etPath)
+    etHostHeader = findViewById(R.id.etHostHeader)
     etSni = findViewById(R.id.etSni)
     cbTls = findViewById(R.id.cbTls)
     btnConnect = findViewById(R.id.btnConnect)
@@ -84,14 +86,17 @@ class MainActivity : AppCompatActivity() {
       val port = etPort.text.toString().trim().toIntOrNull() ?: 443
       val uuid = etUuid.text.toString().trim()
       val path = etPath.text.toString().trim()
-      val sni = etSni.text.toString().trim().ifBlank { host }
+      val rawHostHeader = etHostHeader.text.toString().trim()
+      val rawSni = etSni.text.toString().trim()
+      val hostHeader = rawHostHeader.ifBlank { host }
+      val sni = rawSni.ifBlank { host }
       val tls = cbTls.isChecked
       if (host.isBlank() || uuid.isBlank()) {
         Toast.makeText(this, "Host dan UUID wajib diisi", Toast.LENGTH_SHORT).show()
         return@setOnClickListener
       }
-      savePrefs(host, port, uuid, path, etSni.text.toString().trim(), tls)
-      val json = buildVmessJson(host, port, uuid, path, sni, tls)
+      savePrefs(host, port, uuid, path, rawHostHeader, rawSni, tls)
+      val json = buildVmessJson(host, port, uuid, path, hostHeader, sni, tls)
       pendingJson = json
       val prep = VpnService.prepare(this)
       if (prep != null) vpnLauncher.launch(prep) else startVpn(json)
@@ -126,7 +131,15 @@ class MainActivity : AppCompatActivity() {
     ContextCompat.startForegroundService(this, i)
   }
 
-  private fun buildVmessJson(host: String, port: Int, uuid: String, path: String, sni: String, tls: Boolean): String {
+  private fun buildVmessJson(
+    host: String,
+    port: Int,
+    uuid: String,
+    path: String,
+    hostHeader: String,
+    sni: String,
+    tls: Boolean
+  ): String {
     val outbound = JSONObject().apply {
       put("type", "vmess")
       put("tag", "proxy")
@@ -145,7 +158,7 @@ class MainActivity : AppCompatActivity() {
         put("transport", JSONObject().apply {
           put("type", "ws")
           put("path", path)
-          put("headers", JSONObject().put("Host", sni))
+          put("headers", JSONObject().put("Host", hostHeader))
         })
       }
     }
@@ -212,12 +225,21 @@ class MainActivity : AppCompatActivity() {
   }
 
   private fun prefs() = getSharedPreferences("vmess_min", MODE_PRIVATE)
-  private fun savePrefs(host: String, port: Int, uuid: String, path: String, sni: String, tls: Boolean) {
+  private fun savePrefs(
+    host: String,
+    port: Int,
+    uuid: String,
+    path: String,
+    hostHeader: String,
+    sni: String,
+    tls: Boolean
+  ) {
     prefs().edit()
       .putString("host", host)
       .putInt("port", port)
       .putString("uuid", uuid)
       .putString("path", path)
+      .putString("host_header", hostHeader)
       .putString("sni", sni)
       .putBoolean("tls", tls)
       .apply()
@@ -228,6 +250,7 @@ class MainActivity : AppCompatActivity() {
     etPort.setText(p.getInt("port", 443).toString())
     etUuid.setText(p.getString("uuid", ""))
     etPath.setText(p.getString("path", "/vmess-ws"))
+    etHostHeader.setText(p.getString("host_header", ""))
     etSni.setText(p.getString("sni", ""))
     cbTls.isChecked = p.getBoolean("tls", true)
   }
