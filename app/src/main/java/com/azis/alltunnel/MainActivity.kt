@@ -33,6 +33,7 @@ class MainActivity : AppCompatActivity() {
   private lateinit var etHostHeader: EditText
   private lateinit var etSni: EditText
   private lateinit var cbTls: CheckBox
+  private lateinit var cbAllowInsecure: CheckBox
   private lateinit var btnConnect: Button
   private var pendingJson: String? = null
   private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
@@ -72,6 +73,7 @@ class MainActivity : AppCompatActivity() {
     etHostHeader = findViewById(R.id.etHostHeader)
     etSni = findViewById(R.id.etSni)
     cbTls = findViewById(R.id.cbTls)
+    cbAllowInsecure = findViewById(R.id.cbAllowInsecure)
     btnConnect = findViewById(R.id.btnConnect)
 
     loadPrefs()
@@ -88,15 +90,15 @@ class MainActivity : AppCompatActivity() {
       val path = etPath.text.toString().trim()
       val rawHostHeader = etHostHeader.text.toString().trim()
       val rawSni = etSni.text.toString().trim()
-      val hostHeader = rawHostHeader.ifBlank { host }
       val sni = rawSni.ifBlank { host }
       val tls = cbTls.isChecked
+      val allowInsecure = cbAllowInsecure.isChecked
       if (host.isBlank() || uuid.isBlank()) {
         Toast.makeText(this, "Host dan UUID wajib diisi", Toast.LENGTH_SHORT).show()
         return@setOnClickListener
       }
-      savePrefs(host, port, uuid, path, rawHostHeader, rawSni, tls)
-      val json = buildVmessJson(host, port, uuid, path, hostHeader, sni, tls)
+      savePrefs(host, port, uuid, path, rawHostHeader, rawSni, tls, allowInsecure)
+      val json = buildVmessJson(host, port, uuid, path, rawHostHeader, sni, tls, allowInsecure)
       pendingJson = json
       val prep = VpnService.prepare(this)
       if (prep != null) vpnLauncher.launch(prep) else startVpn(json)
@@ -138,7 +140,8 @@ class MainActivity : AppCompatActivity() {
     path: String,
     hostHeader: String,
     sni: String,
-    tls: Boolean
+    tls: Boolean,
+    allowInsecure: Boolean
   ): String {
     val outbound = JSONObject().apply {
       put("type", "vmess")
@@ -150,16 +153,19 @@ class MainActivity : AppCompatActivity() {
       if (tls) {
         put("tls", JSONObject().apply {
           put("enabled", true)
-          put("insecure", true)
+          put("insecure", allowInsecure)
           put("server_name", sni)
         })
       }
       if (path.isNotBlank()) {
-        put("transport", JSONObject().apply {
+        val transport = JSONObject().apply {
           put("type", "ws")
           put("path", path)
-          put("headers", JSONObject().put("Host", hostHeader))
-        })
+        }
+        if (hostHeader.isNotBlank()) {
+          transport.put("headers", JSONObject().put("Host", hostHeader))
+        }
+        put("transport", transport)
       }
     }
 
@@ -232,7 +238,8 @@ class MainActivity : AppCompatActivity() {
     path: String,
     hostHeader: String,
     sni: String,
-    tls: Boolean
+    tls: Boolean,
+    allowInsecure: Boolean
   ) {
     prefs().edit()
       .putString("host", host)
@@ -242,6 +249,7 @@ class MainActivity : AppCompatActivity() {
       .putString("host_header", hostHeader)
       .putString("sni", sni)
       .putBoolean("tls", tls)
+      .putBoolean("allow_insecure", allowInsecure)
       .apply()
   }
   private fun loadPrefs() {
@@ -253,5 +261,6 @@ class MainActivity : AppCompatActivity() {
     etHostHeader.setText(p.getString("host_header", ""))
     etSni.setText(p.getString("sni", ""))
     cbTls.isChecked = p.getBoolean("tls", true)
+    cbAllowInsecure.isChecked = p.getBoolean("allow_insecure", true)
   }
 }
