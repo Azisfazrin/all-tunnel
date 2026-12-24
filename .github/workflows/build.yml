@@ -15,28 +15,27 @@ jobs:
           mkdir -p app/libs
           curl -fsSL -o app/libs/libbox.aar https://github.com/Azisfazrin/all-tunnel/releases/download/libbox-latest/libbox.aar
           ls -lh app/libs/libbox.aar
-          mkdir -p app/src/main/java/com/azis/alltunnel
-          mkdir -p app/src/main/res/layout
-
+          mkdir -p app/src/main/java/com/azis/alltunnel app/src/main/res/layout
+          
           cat > settings.gradle <<'EOF'
           pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
           dependencyResolutionManagement { repositories { google(); mavenCentral() } }
           rootProject.name = "all-tunnel-vmess"
           include ':app'
           EOF
-
+          
           cat > build.gradle <<'EOF'
           plugins {
             id 'com.android.application' version '8.5.2' apply false
             id 'org.jetbrains.kotlin.android' version '2.0.20' apply false
           }
           EOF
-
+          
           cat > gradle.properties <<'EOF'
           android.useAndroidX=true
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           EOF
-
+          
           cat > app/build.gradle <<'EOF'
           plugins {
             id 'com.android.application'
@@ -65,7 +64,7 @@ jobs:
             implementation 'androidx.appcompat:appcompat:1.7.0'
           }
           EOF
-
+          
           cat > app/src/main/AndroidManifest.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
@@ -99,7 +98,7 @@ jobs:
             </application>
           </manifest>
           EOF
-
+          
           cat > app/src/main/res/layout/activity_main.xml <<'EOF'
           <?xml version="1.0" encoding="utf-8"?>
           <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
@@ -112,7 +111,7 @@ jobs:
               android:padding="16dp"
               android:layout_width="match_parent"
               android:layout_height="wrap_content">
-
+          
               <TextView
                 android:text="VMess Minimal (v0)"
                 android:textSize="22sp"
@@ -120,7 +119,7 @@ jobs:
                 android:textColor="#111827"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"/>
-
+          
               <TextView
                 android:id="@+id/tvStatus"
                 android:text="Status: Disconnected"
@@ -132,7 +131,7 @@ jobs:
                 android:layout_marginBottom="10dp"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
-
+          
               <EditText
                 android:id="@+id/etHost"
                 android:hint="Server Host (contoh: wti2.xmd.my.id)"
@@ -140,7 +139,7 @@ jobs:
                 android:singleLine="true"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
-
+          
               <EditText
                 android:id="@+id/etPort"
                 android:hint="Port"
@@ -149,7 +148,7 @@ jobs:
                 android:singleLine="true"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
-
+          
               <EditText
                 android:id="@+id/etUuid"
                 android:hint="UUID"
@@ -157,7 +156,7 @@ jobs:
                 android:singleLine="true"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
-
+          
               <EditText
                 android:id="@+id/etPath"
                 android:hint="WS Path (contoh: /vmess-ws)"
@@ -166,7 +165,7 @@ jobs:
                 android:singleLine="true"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
-
+          
               <EditText
                 android:id="@+id/etSni"
                 android:hint="SNI / Host Header (kosong = sama dengan Server Host)"
@@ -174,14 +173,14 @@ jobs:
                 android:singleLine="true"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"/>
-
+          
               <CheckBox
                 android:id="@+id/cbTls"
                 android:text="Aktifkan TLS"
                 android:checked="true"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"/>
-
+          
               <Button
                 android:id="@+id/btnConnect"
                 android:text="CONNECT"
@@ -189,7 +188,7 @@ jobs:
                 android:layout_marginTop="8dp"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"/>
-
+          
               <LinearLayout
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
@@ -210,7 +209,7 @@ jobs:
                   android:layout_width="wrap_content"
                   android:layout_height="38dp"/>
               </LinearLayout>
-
+          
               <TextView
                 android:id="@+id/tvLog"
                 android:text="Siap. Isi data VMess lalu tekan CONNECT."
@@ -226,10 +225,10 @@ jobs:
             </LinearLayout>
           </ScrollView>
           EOF
-
+          
           cat > app/src/main/java/com/azis/alltunnel/TunnelService.kt <<'EOF'
           package com.azis.alltunnel
-
+          
           import android.app.Notification
           import android.app.NotificationChannel
           import android.app.NotificationManager
@@ -250,11 +249,11 @@ jobs:
           import io.nekohasekai.libbox.SetupOptions
           import io.nekohasekai.libbox.TunOptions
           import io.nekohasekai.libbox.WIFIState
-
+          
           class TunnelService : VpnService(), PlatformInterface {
             private var vpnInterface: ParcelFileDescriptor? = null
             private var boxService: BoxService? = null
-
+          
             override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
               when (intent?.action) {
                 ACTION_STOP -> {
@@ -308,12 +307,12 @@ jobs:
                 }
               }
             }
-
+          
             override fun usePlatformAutoDetectInterfaceControl(): Boolean = true
             override fun autoDetectInterfaceControl(fd: Int) {
               try { protect(fd) } catch (_: Throwable) {}
             }
-
+          
             override fun openTun(options: TunOptions): Int {
               val builder = Builder()
                 .setSession("VMess Minimal")
@@ -327,7 +326,7 @@ jobs:
               emitLog("[OK] openTun fd=${pfd.fd}")
               return pfd.fd
             }
-
+          
             override fun useProcFS(): Boolean = false
             override fun findConnectionOwner(
               ipProtocol: Int,
@@ -354,7 +353,7 @@ jobs:
             override fun writeLog(message: String?) {
               if (!message.isNullOrBlank()) emitLog("[libbox] ${message.trim()}")
             }
-
+          
             private fun startForegroundNotif(text: String) {
               val mgr = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
               if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -379,7 +378,7 @@ jobs:
                 startForeground(NOTIF_ID, notif)
               }
             }
-
+          
             private fun stopTunnel() {
               isRunning = false
               val svc = boxService; boxService = null
@@ -392,11 +391,11 @@ jobs:
                 try { stopSelf() } catch (_: Throwable) {}
               }, "vmess-stop").start()
             }
-
+          
             private fun emitLog(msg: String) {
               sendBroadcast(Intent(ACTION_LOG).setPackage(packageName).putExtra(EXTRA_TEXT, msg))
             }
-
+          
             private fun emitStatus(running: Boolean, text: String) {
               sendBroadcast(
                 Intent(ACTION_STATUS)
@@ -405,17 +404,17 @@ jobs:
                   .putExtra(EXTRA_TEXT, text)
               )
             }
-
+          
             override fun onRevoke() {
               stopTunnel()
               super.onRevoke()
             }
-
+          
             override fun onDestroy() {
               stopTunnel()
               super.onDestroy()
             }
-
+          
             companion object {
               const val ACTION_START = "com.azis.alltunnel.START"
               const val ACTION_STOP = "com.azis.alltunnel.STOP"
@@ -431,10 +430,10 @@ jobs:
             }
           }
           EOF
-
+          
           cat > app/src/main/java/com/azis/alltunnel/MainActivity.kt <<'EOF'
           package com.azis.alltunnel
-
+          
           import android.Manifest
           import android.content.BroadcastReceiver
           import android.content.Context
@@ -457,7 +456,7 @@ jobs:
           import java.text.SimpleDateFormat
           import java.util.Date
           import java.util.Locale
-
+          
           class MainActivity : AppCompatActivity() {
             private lateinit var tvStatus: TextView
             private lateinit var tvLog: TextView
@@ -470,7 +469,7 @@ jobs:
             private lateinit var btnConnect: Button
             private var pendingJson: String? = null
             private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.US)
-
+          
             private val vpnLauncher = registerForActivityResult(
               ActivityResultContracts.StartActivityForResult()
             ) { res ->
@@ -480,7 +479,7 @@ jobs:
                 appendLog("Izin VPN ditolak.")
               }
             }
-
+          
             private val receiver = object : BroadcastReceiver() {
               override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
@@ -493,7 +492,7 @@ jobs:
                 }
               }
             }
-
+          
             override fun onCreate(savedInstanceState: Bundle?) {
               super.onCreate(savedInstanceState)
               setContentView(R.layout.activity_main)
@@ -506,9 +505,9 @@ jobs:
               etSni = findViewById(R.id.etSni)
               cbTls = findViewById(R.id.cbTls)
               btnConnect = findViewById(R.id.btnConnect)
-
+          
               loadPrefs()
-
+          
               findViewById<Button>(R.id.btnClear).setOnClickListener { tvLog.text = "" }
               btnConnect.setOnClickListener {
                 if (TunnelService.isRunning) {
@@ -531,14 +530,14 @@ jobs:
                 val prep = VpnService.prepare(this)
                 if (prep != null) vpnLauncher.launch(prep) else startVpn(json)
               }
-
+          
               if (Build.VERSION.SDK_INT >= 33 &&
                 ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
               ) {
                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 10)
               }
             }
-
+          
             override fun onStart() {
               super.onStart()
               val f = IntentFilter().apply {
@@ -547,12 +546,12 @@ jobs:
               }
               ContextCompat.registerReceiver(this, receiver, f, ContextCompat.RECEIVER_NOT_EXPORTED)
             }
-
+          
             override fun onStop() {
               try { unregisterReceiver(receiver) } catch (_: Throwable) {}
               super.onStop()
             }
-
+          
             private fun startVpn(json: String) {
               val i = Intent(this, TunnelService::class.java).apply {
                 action = TunnelService.ACTION_START
@@ -560,7 +559,7 @@ jobs:
               }
               ContextCompat.startForegroundService(this, i)
             }
-
+          
             private fun buildVmessJson(host: String, port: Int, uuid: String, path: String, sni: String, tls: Boolean): String {
               val outbound = JSONObject().apply {
                 put("type", "vmess")
@@ -584,13 +583,13 @@ jobs:
                   })
                 }
               }
-
+          
               val dns = JSONObject().apply {
                 put("servers", JSONArray()
                   .put(JSONObject().put("tag", "dns-direct").put("address", "1.1.1.1").put("detour", "direct")))
                 put("strategy", "ipv4_only")
               }
-
+          
               val inbounds = JSONArray().put(
                 JSONObject().apply {
                   put("type", "tun")
@@ -600,18 +599,18 @@ jobs:
                   put("strict_route", true)
                 }
               )
-
+          
               val outbounds = JSONArray()
                 .put(outbound)
                 .put(JSONObject().put("type", "direct").put("tag", "direct"))
                 .put(JSONObject().put("type", "dns").put("tag", "dns-out"))
-
+          
               val route = JSONObject().apply {
                 put("auto_detect_interface", true)
                 put("rules", JSONArray().put(JSONObject().put("protocol", "dns").put("outbound", "dns-out")))
                 put("final", "proxy")
               }
-
+          
               return JSONObject().apply {
                 put("log", JSONObject().put("level", "info"))
                 put("dns", dns)
@@ -620,7 +619,7 @@ jobs:
                 put("route", route)
               }.toString(2)
             }
-
+          
             private fun updateStatus(running: Boolean, text: String) {
               tvStatus.text = "Status: $text"
               if (running) {
@@ -633,15 +632,14 @@ jobs:
                 btnConnect.text = "CONNECT"
               }
             }
-
+          
             private fun appendLog(msg: String) {
               val cur = tvLog.text.toString()
               val line = "[${timeFmt.format(Date())}] $msg"
-              val next = if (cur.isBlank()) line else "$cur
-$line"
+              val next = if (cur.isBlank()) line else "$cur\n$line"
               tvLog.text = if (next.length > 5000) next.takeLast(5000) else next
             }
-
+          
             private fun prefs() = getSharedPreferences("vmess_min", MODE_PRIVATE)
             private fun savePrefs(host: String, port: Int, uuid: String, path: String, sni: String, tls: Boolean) {
               prefs().edit()
@@ -664,7 +662,7 @@ $line"
             }
           }
           EOF
-
+          
           gradle wrapper --gradle-version 8.7
       - name: Build APK
         run: ./gradlew assembleDebug
