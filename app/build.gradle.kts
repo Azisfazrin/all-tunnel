@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.alltunnel.app"
+    namespace = "com.azis.alltunnel"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.alltunnel.app"
+        applicationId = "com.azis.alltunnel"
         minSdk = 24
         targetSdk = 34
         versionCode = 1
